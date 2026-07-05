@@ -1,0 +1,256 @@
+import jwt, { JwtPayload } from 'jsonwebtoken';
+import argon2 from 'argon2';
+import crypto from 'crypto';
+
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+import { query } from './db';
+import { NextRequest, NextResponse } from 'next/server';
+import { getClientIp } from './ip';
+
+// Refuse to start without strong, distinct JWT secrets. Falling back to a
+// hard-coded "fallback" secret is a Critical vulnerability because anyone
+// with source access can mint valid tokens for any user.
+function requireSecret(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`FATAL: ${name} must be set in the environment.`);
+  }
+  return value;
+}
+
+const ACCESS_SECRET: string = requireSecret('JWT_ACCESS_SECRET');
+const REFRESH_SECRET: string = requireSecret('JWT_REFRESH_SECRET');
+
+if (ACCESS_SECRET === REFRESH_SECRET) {
+  throw new Error(
+    'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different values.'
+  );
+}
+
+if (ACCESS_SECRET.length < 32 || REFRESH_SECRET.length < 32) {
+  throw new Error(
+    'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must each be at least 32 characters long.'
+  );
+}
+
+export interface UserPayload {
+  userId: number;
+  nickname: string;
+  role: string;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  // Hash with Argon2id parameters (m=65536, t=3, p=4) - highly secure
+  return await argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 4,
+  });
+}
+
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+  try {
+    // If the hash starts with $2a$ or $2b$, it's BCrypt (LimboAuth hashed it in-game)
+    if (hash.startsWith('$2a$') || hash.startsWith('$2b$')) {
+      const bcrypt = require('bcryptjs'); // we can dynamic import or require
+      return await bcrypt.compare(password, hash);
+    }
+    // Otherwise verify with Argon2
+    return await argon2.verify(hash, password);
+  } catch (error) {
+    console.error('Password verification error:', error);
+    return false;
+  }
+}
+
+export function generateAccessToken(user: UserPayload): string {
+  return jwt.sign(user, ACCESS_SECRET, { expiresIn: '15m' });
+}
+
+export function generateRefreshToken(user: UserPayload): string {
+  return jwt.sign(user, REFRESH_SECRET, { expiresIn: '7d' });
+}
+
+type AccessPayload = JwtPayload & { userId?: number; nickname?: string; role?: string };
+
+export function verifyAccessToken(token: string): UserPayload | null {
+  try {
+    const payload = jwt.verify(token, ACCESS_SECRET) as AccessPayload;
+    if (typeof payload.userId !== 'number' || typeof payload.nickname !== 'string' || typeof payload.role !== 'string') {
+      return null;
+    }
+    return { userId: payload.userId, nickname: payload.nickname, role: payload.role };
+  } catch {
+    return null;
+  }
+}
+
+export function verifyRefreshToken(token: string): UserPayload | null {
+  try {
+    const payload = jwt.verify(token, REFRESH_SECRET) as AccessPayload;
+    if (typeof payload.userId !== 'number' || typeof payload.nickname !== 'string' || typeof payload.role !== 'string') {
+      return null;
+    }
+    return { userId: payload.userId, nickname: payload.nickname, role: payload.role };
+  } catch {
+    return null;
+  }
+}
+
+export async function createSession(userId: number, refreshToken: string, ip: string, userAgent: string) {
+  // Hash token before saving in DB for protection against DB leaks (using fast SHA-256)
+  const tokenHash = hashToken(refreshToken);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+  await query(
+    `INSERT INTO user_sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [userId, tokenHash, ip, userAgent, expiresAt]
+  );
+}
+
+export interface RotationResult {
+  accessToken: string;
+  refreshToken: string;
+  user: UserPayload;
+}
+
+/**
+ * Validate a refresh token, rotate the session, and return fresh tokens.
+ *
+ * IMPORTANT: This function MUST be called from an explicit refresh endpoint
+ * where a `NextResponse` is available to set the new cookies. Calling it from
+ * `getAuthenticatedUser` (which has no response) would silently discard the
+ * new tokens, leaving the user with an expired access token but a deleted
+ * session in the DB - effectively logging them out on every request.
+ */
+export async function validateSessionAndRotate(
+  refreshToken: string,
+  ip: string,
+  userAgent: string
+): Promise<RotationResult | null> {
+  const payload = verifyRefreshToken(refreshToken);
+  if (!payload) return null;
+
+  const tokenHash = hashToken(refreshToken);
+
+  // Find session by token_hash directly (O(1) lookup, no Argon2 iteration DoS)
+  const res = await query(
+    `SELECT s.id, s.token_hash, s.ip_address, s.user_agent, s.expires_at, u.nickname, u.role
+     FROM user_sessions s
+     JOIN users u ON s.user_id = u.id
+     WHERE s.token_hash = $1 AND s.expires_at > $2`,
+    [tokenHash, new Date()]
+  );
+
+  if (res.rowCount === 0) return null;
+  const validSession = res.rows[0];
+
+  // Update old session to expire in 15 seconds instead of immediate deletion.
+  // This prevents 401 logouts during concurrent page requests.
+  await query(
+    `UPDATE user_sessions SET expires_at = $1 WHERE id = $2`,
+    [new Date(Date.now() + 15 * 1000), validSession.id]
+  );
+
+  // Generate new tokens
+  const user: UserPayload = { userId: payload.userId, nickname: validSession.nickname, role: validSession.role };
+  const newAccessToken = generateAccessToken(user);
+  const newRefreshToken = generateRefreshToken(user);
+
+  // Save new session
+  await createSession(payload.userId, newRefreshToken, ip, userAgent);
+
+  return { accessToken: newAccessToken, refreshToken: newRefreshToken, user };
+}
+
+export function setTokenCookies(response: NextResponse, accessToken: string, refreshToken: string) {
+  const isSecure = process.env.USE_SECURE_COOKIES === 'true';
+  
+  // Access Token: HttpOnly, SameSite Strict, 15m
+  response.cookies.set('access_token', accessToken, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: 'strict',
+    maxAge: 15 * 60, // 15 mins
+    path: '/',
+  });
+
+  // Refresh Token: HttpOnly, SameSite Strict, 7d
+  response.cookies.set('refresh_token', refreshToken, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: 'strict',
+    maxAge: 7 * 24 * 60 * 60, // 7 days
+    path: '/',
+  });
+}
+
+export function clearTokenCookies(response: NextResponse) {
+  response.cookies.delete('access_token');
+  response.cookies.delete('refresh_token');
+}
+
+/**
+ * Return the authenticated user from the request's access token, or `null`
+ * if no valid access token is present.
+ *
+ * Rotation is intentionally NOT performed here. Rotation requires writing new
+ * cookies to a response, which this helper does not have access to. Doing
+ * rotation silently inside a generic auth helper would either:
+ *   1. Mutate a `NextResponse` that the caller never sees (losing the new
+ *      tokens), or
+ *   2. Delete the current session in the DB while leaving the browser's old
+ *      cookies in place, effectively logging the user out.
+ *
+ * Callers that need to refresh should invoke `validateSessionAndRotate`
+ * explicitly from a refresh endpoint where they can attach the result to a
+ * `NextResponse.cookies`.
+ */
+export async function getAuthenticatedUser(req: NextRequest): Promise<UserPayload | null> {
+  const accessToken = req.cookies.get('access_token')?.value;
+  if (!accessToken) {
+    return null;
+  }
+  return verifyAccessToken(accessToken);
+}
+
+export interface AuthResult {
+  user: UserPayload | null;
+  newTokens?: { accessToken: string; refreshToken: string };
+}
+
+export async function getAuthenticatedUserOrRefresh(req: NextRequest): Promise<AuthResult> {
+  const accessToken = req.cookies.get('access_token')?.value;
+  if (accessToken) {
+    const user = verifyAccessToken(accessToken);
+    if (user) {
+      return { user };
+    }
+  }
+
+  // Access token expired/missing, check refresh token
+  const refreshToken = req.cookies.get('refresh_token')?.value;
+  if (refreshToken) {
+    const ip = getClientIp(req);
+    const userAgent = req.headers.get('user-agent') || 'unknown';
+    const rotation = await validateSessionAndRotate(refreshToken, ip, userAgent);
+    if (rotation) {
+      return {
+        user: rotation.user,
+        newTokens: {
+          accessToken: rotation.accessToken,
+          refreshToken: rotation.refreshToken,
+        },
+      };
+    }
+  }
+
+  return { user: null };
+}
+
+// Re-export so existing call sites keep working if they imported it from auth.
+export { getClientIp };
