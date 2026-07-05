@@ -1,0 +1,462 @@
+package ru.limyworld.townhelper;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.bukkit.entity.Player;
+
+import java.io.File;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.UUID;
+
+/**
+ * Owns the JDBC connection pool and all SQL queries used by the plugin.
+ * Configuration is injected via constructor; no credentials are hard-coded.
+ */
+public class DatabaseManager {
+
+    /**
+     * Immutable configuration bag. Built by the main plugin class from config.yml.
+     */
+    public static final class Config {
+        public final String jdbcUrl;
+        public final String username;
+        public final String password;
+        public final String driver;
+        public final int maxPoolSize;
+        public final long connectionTimeoutMs;
+        public final long idleTimeoutMs;
+        public final long maxLifetimeMs;
+
+        public final String sqlitePath;
+        public final int sqliteMaxPoolSize;
+        public final long sqliteConnectionTimeoutMs;
+
+        public Config(String jdbcUrl, String username, String password, String driver,
+                      int maxPoolSize, long connectionTimeoutMs, long idleTimeoutMs, long maxLifetimeMs,
+                      String sqlitePath, int sqliteMaxPoolSize, long sqliteConnectionTimeoutMs) {
+            this.jdbcUrl = jdbcUrl;
+            this.username = username;
+            this.password = password;
+            this.driver = driver;
+            this.maxPoolSize = maxPoolSize;
+            this.connectionTimeoutMs = connectionTimeoutMs;
+            this.idleTimeoutMs = idleTimeoutMs;
+            this.maxLifetimeMs = maxLifetimeMs;
+            this.sqlitePath = sqlitePath;
+            this.sqliteMaxPoolSize = sqliteMaxPoolSize;
+            this.sqliteConnectionTimeoutMs = sqliteConnectionTimeoutMs;
+        }
+    }
+
+    private final Config config;
+    private HikariDataSource dataSource;
+
+    public DatabaseManager(Config config) {
+        this.config = config;
+        try {
+            HikariConfig hikari = new HikariConfig();
+            hikari.setJdbcUrl(config.jdbcUrl);
+            hikari.setUsername(config.username);
+            hikari.setPassword(config.password);
+            hikari.setDriverClassName(config.driver);
+            hikari.setMaximumPoolSize(config.maxPoolSize);
+            hikari.setConnectionTimeout(config.connectionTimeoutMs);
+            hikari.setIdleTimeout(config.idleTimeoutMs);
+            hikari.setMaxLifetime(config.maxLifetimeMs);
+
+            this.dataSource = new HikariDataSource(hikari);
+
+            // Test connection
+            try (Connection conn = dataSource.getConnection()) {
+                System.out.println("[LimyTownHelper] Successfully connected to primary database.");
+            }
+        } catch (Exception e) {
+            System.err.println("[LimyTownHelper] Primary database connection failed, falling back to SQLite: " + e.getMessage());
+            if (this.dataSource != null) {
+                this.dataSource.close();
+            }
+            initSqliteFallback();
+        }
+    }
+
+    private void initSqliteFallback() {
+        try {
+            String resolvedPath = resolveSqlitePath(config.sqlitePath);
+            // Ensure parent directory exists so the SQLite driver can create the file.
+            File dbFile = new File(resolvedPath);
+            File parent = dbFile.getAbsoluteFile().getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                System.err.println("[LimyTownHelper] Could not create SQLite parent directory: " + parent);
+            }
+
+            HikariConfig hikari = new HikariConfig();
+            hikari.setJdbcUrl("jdbc:sqlite:" + resolvedPath);
+            hikari.setDriverClassName("org.sqlite.JDBC");
+            hikari.setMaximumPoolSize(config.sqliteMaxPoolSize);
+            hikari.setConnectionTimeout(config.sqliteConnectionTimeoutMs);
+
+            this.dataSource = new HikariDataSource(hikari);
+            System.out.println("[LimyTownHelper] SQLite fallback database initialized at " + resolvedPath);
+        } catch (Exception ex) {
+            System.err.println("[LimyTownHelper] SQLite fallback initialization failed: " + ex.getMessage());
+        }
+    }
+
+    private static String resolveSqlitePath(String configuredPath) {
+        if (configuredPath == null || configuredPath.isEmpty()) {
+            return "plugins/limboauth/limboauth.db";
+        }
+        File f = new File(configuredPath);
+        // Absolute paths are used as-is; relative paths are resolved against the
+        // server working directory (the directory containing the server JAR).
+        return f.isAbsolute() ? configuredPath : new File(configuredPath).getPath();
+    }
+
+    public boolean isAvailable() {
+        return dataSource != null && !dataSource.isClosed();
+    }
+
+    public void close() {
+        if (dataSource != null && !dataSource.isClosed()) {
+            dataSource.close();
+        }
+    }
+
+    public Connection getConnection() throws SQLException {
+        if (dataSource == null) {
+            throw new SQLException("DatabaseManager is not initialized.");
+        }
+        return dataSource.getConnection();
+    }
+
+    /**
+     * Checks if a player is banned. Supports both SQLite and PostgreSQL.
+     */
+    public boolean isPlayerBanned(UUID uuid) {
+        // Use TRUE literal, which is supported by both PostgreSQL and SQLite (>= 3.23).
+        String query = "SELECT b.id FROM bans b JOIN users u ON b.user_id = u.id WHERE u.uuid = ? AND b.is_active = TRUE AND (b.expires_at IS NULL OR b.expires_at > CURRENT_TIMESTAMP)";
+
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, uuid.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    /**
+     * Load player statistics from database.
+     */
+    public PlayerStats loadPlayerData(Player player) {
+        String query = "SELECT balance, rank, state, playtime, kills, deaths, login_ip, login_date, telegram_id, two_factor_enabled FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, player.getName());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Long tgId = rs.getObject("telegram_id") != null ? rs.getLong("telegram_id") : null;
+                    boolean tfe = rs.getBoolean("two_factor_enabled");
+                    return new PlayerStats(
+                            rs.getDouble("balance"),
+                            rs.getString("rank"),
+                            rs.getString("state"),
+                            rs.getLong("playtime"),
+                            rs.getInt("kills"),
+                            rs.getInt("deaths"),
+                            rs.getString("login_ip"),
+                            rs.getObject("login_date") != null ? rs.getLong("login_date") : null,
+                            tgId,
+                            tfe
+                    );
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Save/Sync player statistics back to the database.
+     */
+    public void savePlayerData(Player player, double balance, String rank, String state, long playtime, int kills, int deaths) {
+        String query = "UPDATE users SET balance = ?, rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setDouble(1, balance);
+            ps.setString(2, rank);
+            ps.setString(3, state);
+            ps.setLong(4, playtime);
+            ps.setInt(5, kills);
+            ps.setInt(6, deaths);
+            ps.setString(7, player.getUniqueId().toString());
+            ps.setString(8, player.getName());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void insertPlayerIfAbsent(Player player) {
+        String query;
+        boolean isSqlite = false;
+        try (Connection conn = getConnection()) {
+            String dbProduct = conn.getMetaData().getDatabaseProductName().toLowerCase();
+            isSqlite = dbProduct.contains("sqlite");
+        } catch (SQLException e) {
+            // fallback
+        }
+
+        if (isSqlite) {
+            query = "INSERT OR IGNORE INTO users (nickname, uuid, password_hash, balance, rank, state, playtime, kills, deaths) "
+                  + "VALUES (?, ?, '', 0.0, 'player', '', 0, 0, 0)";
+        } else {
+            query = "INSERT INTO users (nickname, uuid, password_hash, balance, rank, state, playtime, kills, deaths) "
+                  + "VALUES (?, ?, '', 0.0, 'player', '', 0, 0, 0) "
+                  + "ON CONFLICT (LOWER(nickname)) DO NOTHING";
+        }
+
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, player.getName());
+            ps.setString(2, player.getUniqueId().toString());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+
+    /**
+     * Stores the bcrypt/argon2 hash for a player. Used by /register.
+     */
+    public void storePasswordHash(Player player, String hash, long regDateMs, String registrationIp) {
+        String query = "UPDATE users SET password_hash = ?, reg_date = ?, registration_ip = ?, email_verified = TRUE WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, hash);
+            ps.setLong(2, regDateMs);
+            ps.setString(3, registrationIp);
+            ps.setString(4, player.getName());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Returns the stored password hash for a player or null if not present.
+     */
+    public String loadPasswordHash(String nickname) {
+        String query = "SELECT password_hash FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("password_hash");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Records the most recent successful /login. Used for analytics, NOT for SSO bypass.
+     */
+    public void recordLogin(String nickname, String playerIp, long loginDateMs) {
+        String query = "UPDATE users SET login_ip = ?, login_date = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, playerIp);
+            ps.setLong(2, loginDateMs);
+            ps.setString(3, nickname);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Updates the password hash for a player (used by in-game /changepassword).
+     */
+    public void updatePasswordHash(String nickname, String newHash) {
+        String query = "UPDATE users SET password_hash = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, newHash);
+            ps.setString(2, nickname);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Returns the email address for a player, or null.
+     */
+    public String loadEmail(String nickname) {
+        String query = "SELECT email FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("email");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Sets or updates the email for a player.
+     */
+    public void updateEmail(String nickname, String email) {
+        String query = "UPDATE users SET email = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, email);
+            ps.setString(2, nickname);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Returns the TOTP secret for a player, or null if 2FA is not enabled.
+     */
+    public String loadTotpToken(String nickname) {
+        String query = "SELECT totp_token FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("totp_token");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Sets or clears the TOTP secret for a player. Pass null to disable 2FA.
+     */
+    public void updateTotpToken(String nickname, String token) {
+        String query = "UPDATE users SET totp_token = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            if (token == null) {
+                ps.setNull(1, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(1, token);
+            }
+            ps.setString(2, nickname);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Generates and stores a 2FA OTP for a player.
+     * @return the generated 6-digit code
+     */
+    public String createOtp(String nickname, String action) {
+        String queryUserId = "SELECT id FROM users WHERE LOWER(nickname) = LOWER(?)";
+        String insertOtp = "INSERT INTO telegram_otp_codes (user_id, code, action, expires_at) VALUES (?, ?, ?, ?)";
+        
+        try (Connection conn = getConnection();
+             PreparedStatement psId = conn.prepareStatement(queryUserId)) {
+            psId.setString(1, nickname);
+            try (ResultSet rs = psId.executeQuery()) {
+                if (rs.next()) {
+                    int userId = rs.getInt("id");
+                    String code = String.format("%06d", new java.security.SecureRandom().nextInt(1000000));
+                    try (PreparedStatement psInsert = conn.prepareStatement(insertOtp)) {
+                        psInsert.setInt(1, userId);
+                        psInsert.setString(2, code);
+                        psInsert.setString(3, action);
+                        psInsert.setTimestamp(4, new java.sql.Timestamp(System.currentTimeMillis() + 5 * 60 * 1000));
+                        psInsert.executeUpdate();
+                        return code;
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /**
+     * Validates a 2FA OTP for a player.
+     */
+    public boolean validateOtp(String nickname, String code, String action) {
+        String query = "SELECT o.id FROM telegram_otp_codes o JOIN users u ON o.user_id = u.id " +
+                       "WHERE LOWER(u.nickname) = LOWER(?) AND o.code = ? AND o.action = ? AND o.expires_at > ?";
+        String deleteQuery = "DELETE FROM telegram_otp_codes WHERE id = ?";
+        
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            ps.setString(2, code);
+            ps.setString(3, action);
+            ps.setTimestamp(4, new java.sql.Timestamp(System.currentTimeMillis()));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int otpId = rs.getInt("id");
+                    try (PreparedStatement psDel = conn.prepareStatement(deleteQuery)) {
+                        psDel.setInt(1, otpId);
+                        psDel.executeUpdate();
+                    }
+                    return true;
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    public static class PlayerStats {
+        public final double balance;
+        public final String rank;
+        public final String state;
+        public final long playtime;
+        public final int kills;
+        public final int deaths;
+        public final String loginIp;
+        public final Long loginDate;
+        public final Long telegramId;
+        public final boolean twoFactorEnabled;
+
+        public PlayerStats(double balance, String rank, String state, long playtime, int kills, int deaths, String loginIp, Long loginDate, Long telegramId, boolean twoFactorEnabled) {
+            this.balance = balance;
+            this.rank = rank;
+            this.state = state;
+            this.playtime = playtime;
+            this.kills = kills;
+            this.deaths = deaths;
+            this.loginIp = loginIp;
+            this.loginDate = loginDate;
+            this.telegramId = telegramId;
+            this.twoFactorEnabled = twoFactorEnabled;
+        }
+    }
+}
