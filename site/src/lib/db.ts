@@ -1,4 +1,4 @@
-﻿import { Pool } from 'pg';
+import { Pool } from 'pg';
 import fs from 'fs';
 import path from 'path';
 
@@ -134,7 +134,7 @@ async function initDb() {
       });
 
     const runSqliteMigrations = async (startVersion: number) => {
-      const migrations = ['01_init_sqlite.sql', '02_fixes_sqlite.sql', '03_telegram_2fa_sqlite.sql'];
+      const migrations = ['01_init_sqlite.sql', '02_fixes_sqlite.sql', '03_telegram_2fa_sqlite.sql', '04_daily_rewards_sqlite.sql'];
       for (let i = startVersion - 1; i < migrations.length; i++) {
         const migrationFile = migrations[i];
         const version = i + 1;
@@ -207,7 +207,7 @@ async function initDb() {
       const client = await pgPool!.connect();
       client.release();
 
-      const migrations = ['01_init.sql', '02_fixes.sql', '03_telegram_2fa.sql'];
+      const migrations = ['01_init.sql', '02_fixes.sql', '03_telegram_2fa.sql', '04_daily_rewards.sql'];
       for (let i = 0; i < migrations.length; i++) {
         const migrationFile = migrations[i];
         const version = i + 1;

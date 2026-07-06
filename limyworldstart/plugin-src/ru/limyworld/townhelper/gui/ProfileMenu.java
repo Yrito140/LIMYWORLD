@@ -8,7 +8,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import ru.limyworld.townhelper.DatabaseManager;
 import ru.limyworld.townhelper.LimyTownHelper;
 
@@ -18,17 +17,16 @@ import java.util.Base64;
 
 /**
  * Player profile and account settings menu.
- * Supports: password change, email, 2FA toggle, language/privacy/skin stubs.
+ * Redesigned to 54 slots (6 rows), dark style.
+ * Uses standard items (no player heads), hides locked features.
  */
 public class ProfileMenu implements GuiPage {
 
-    private static final int SLOT_PASSWORD  = 10;
-    private static final int SLOT_EMAIL     = 12;
-    private static final int SLOT_2FA       = 14;
-    private static final int SLOT_LANGUAGE  = 16;
-    private static final int SLOT_PRIVACY   = 28;
-    private static final int SLOT_SKIN      = 30;
-    private static final int SLOT_BACK      = 49;
+    private static final int SLOT_STATS     = 20;
+    private static final int SLOT_PASSWORD  = 22;
+    private static final int SLOT_EMAIL     = 24;
+    private static final int SLOT_2FA       = 30;
+    private static final int SLOT_BACK      = 45; // Bottom left corner
 
     private final LimyTownHelper plugin;
     private final Messages messages;
@@ -53,29 +51,29 @@ public class ProfileMenu implements GuiPage {
     public void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 54, title);
 
+        ItemStack border = createItem(Material.BLACK_STAINED_GLASS_PANE, " ", null);
         ItemStack filler = createItem(Material.GRAY_STAINED_GLASS_PANE, " ", null);
         for (int i = 0; i < 54; i++) {
-            inv.setItem(i, filler);
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
         }
 
-        // Player head with info
         DatabaseManager dbm = plugin.getDbManager();
         String email = dbm.loadEmail(player.getName());
         String totpToken = dbm.loadTotpToken(player.getName());
         boolean has2fa = totpToken != null && !totpToken.isEmpty();
 
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta headMeta = (SkullMeta) head.getItemMeta();
-        if (headMeta != null) {
-            headMeta.setOwningPlayer(player);
-            headMeta.setDisplayName("§b§l" + player.getName());
-            headMeta.setLore(Arrays.asList(
-                    "§7Email: §f" + (email != null && !email.endsWith("@placeholder.local") ? email : "§cНе указан"),
-                    "§72FA: " + (has2fa ? "§a✔ Включена" : "§c✘ Выключена")
-            ));
-            head.setItemMeta(headMeta);
-        }
-        inv.setItem(4, head);
+        // Stats card (Compass instead of Player Head)
+        String emailText = (email != null && !email.endsWith("@placeholder.local") ? email : "§cНе указан");
+        String twoFactorText = (has2fa ? "§a✔ Включена" : "§c✘ Выключена");
+        inv.setItem(SLOT_STATS, createItem(Material.COMPASS,
+                "§b§l" + player.getName(),
+                "§7Email: §f" + emailText + "\n§72FA: " + twoFactorText));
 
         inv.setItem(SLOT_PASSWORD, createItem(Material.IRON_DOOR,
                 messages.get("profile.password"), messages.get("profile.password-lore")));
@@ -86,15 +84,6 @@ public class ProfileMenu implements GuiPage {
         inv.setItem(SLOT_2FA, createItem(has2fa ? Material.REDSTONE_TORCH : Material.SOUL_TORCH,
                 messages.get("profile.2fa"),
                 has2fa ? messages.get("profile.2fa-lore-on") : messages.get("profile.2fa-lore-off")));
-
-        inv.setItem(SLOT_LANGUAGE, createItem(Material.BOOK,
-                messages.get("profile.language"), messages.get("profile.language-lore")));
-
-        inv.setItem(SLOT_PRIVACY, createItem(Material.SHIELD,
-                messages.get("profile.privacy"), messages.get("profile.privacy-lore")));
-
-        inv.setItem(SLOT_SKIN, createItem(Material.ARMOR_STAND,
-                messages.get("profile.skin"), messages.get("profile.skin-lore")));
 
         inv.setItem(SLOT_BACK, createItem(Material.ARROW,
                 messages.get("profile.back"), messages.get("profile.back-lore")));
@@ -116,11 +105,6 @@ public class ProfileMenu implements GuiPage {
             case SLOT_2FA:
                 handle2faToggle(player, dbm);
                 break;
-            case SLOT_LANGUAGE:
-            case SLOT_PRIVACY:
-            case SLOT_SKIN:
-                player.sendMessage("§8[§bLIMYWORLD§8] " + messages.get("messages.coming-soon"));
-                break;
             case SLOT_BACK:
                 mainMenu.open(player);
                 break;
@@ -133,7 +117,6 @@ public class ProfileMenu implements GuiPage {
         chatInput.awaitInput(player,
                 "§e" + messages.get("profile.password-prompt"),
                 input -> {
-                    // Expect: <old> <new> <confirm>
                     String[] parts = input.split("\\s+");
                     if (parts.length < 3) {
                         player.sendMessage("§cИспользование: <старый_пароль> <новый_пароль> <повтор>");
@@ -152,7 +135,6 @@ public class ProfileMenu implements GuiPage {
                         return;
                     }
 
-                    // Verify old password async
                     Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                         String currentHash = dbm.loadPasswordHash(player.getName());
                         if (currentHash == null) {
@@ -248,7 +230,6 @@ public class ProfileMenu implements GuiPage {
                     });
                 });
             } else {
-                // Generate new TOTP secret
                 byte[] secretBytes = new byte[20];
                 new SecureRandom().nextBytes(secretBytes);
                 String secret = Base64.getEncoder().withoutPadding().encodeToString(secretBytes)

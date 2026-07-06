@@ -8,20 +8,21 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import ru.limyworld.townhelper.LimyTownHelper;
 
 import java.util.Arrays;
 
 /**
  * Economy menu: balance display + transfer via chat input.
+ * Redesigned to 54 slots (6 rows), dark style.
+ * Balance is rounded to integer, no player head is used (Gold Block instead).
  */
 public class EconomyMenu implements GuiPage {
 
-    private static final int SLOT_BALANCE  = 13;
-    private static final int SLOT_TRANSFER = 29;
-    private static final int SLOT_TOP      = 33;
-    private static final int SLOT_BACK     = 49;
+    private static final int SLOT_BALANCE  = 20;
+    private static final int SLOT_TRANSFER = 22;
+    private static final int SLOT_TOP      = 24;
+    private static final int SLOT_BACK     = 45; // Bottom left corner
 
     private final LimyTownHelper plugin;
     private final Messages messages;
@@ -45,26 +46,34 @@ public class EconomyMenu implements GuiPage {
     @Override
     public void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 54, title);
-        ItemStack filler = item(Material.ORANGE_STAINED_GLASS_PANE, " ", null);
-        for (int i = 0; i < 54; i++) inv.setItem(i, filler);
 
-        // Balance head
+        ItemStack border = item(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 54; i++) {
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
+        }
+
         Economy eco = plugin.getEconomy();
         double balance = eco != null ? eco.getBalance(player) : 0;
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta headMeta = (SkullMeta) head.getItemMeta();
-        if (headMeta != null) {
-            headMeta.setOwningPlayer(player);
-            headMeta.setDisplayName("§6§lВаш баланс");
-            headMeta.setLore(Arrays.asList("§7Баланс: §a" + String.format("%.2f", balance) + " ₽"));
-            head.setItemMeta(headMeta);
-        }
-        inv.setItem(SLOT_BALANCE, head);
+        long roundedBalance = Math.round(balance);
+
+        // Gold Block instead of Player Head
+        inv.setItem(SLOT_BALANCE, item(Material.GOLD_BLOCK,
+                "§a§lВаш баланс",
+                "§7Баланс: §b" + roundedBalance + " ₽"));
 
         inv.setItem(SLOT_TRANSFER, item(Material.GOLD_INGOT,
                 messages.get("economy.transfer"), messages.get("economy.transfer-lore")));
+
         inv.setItem(SLOT_TOP, item(Material.GOLDEN_APPLE,
                 messages.get("economy.top"), messages.get("economy.top-lore")));
+
         inv.setItem(SLOT_BACK, item(Material.ARROW,
                 messages.get("economy.back"), messages.get("economy.back-lore")));
 

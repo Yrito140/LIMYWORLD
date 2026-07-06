@@ -13,17 +13,18 @@ import java.util.Arrays;
 
 /**
  * Warps and spawn teleportation menu.
+ * Redesigned to 54 slots (6 rows), dark style.
  */
 public class WarpsMenu implements GuiPage {
 
-    private static final int SLOT_SPAWN  = 10;
-    private static final int SLOT_SHOP   = 12;
-    private static final int SLOT_ARENA  = 14;
-    private static final int SLOT_FARM   = 16;
-    private static final int SLOT_NETHER = 28;
+    private static final int SLOT_SPAWN  = 20;
+    private static final int SLOT_SHOP   = 21;
+    private static final int SLOT_ARENA  = 22;
+    private static final int SLOT_FARM   = 23;
+    private static final int SLOT_NETHER = 24;
     private static final int SLOT_END    = 30;
     private static final int SLOT_WILD   = 32;
-    private static final int SLOT_BACK   = 49;
+    private static final int SLOT_BACK   = 45; // Bottom left corner
 
     private final LimyTownHelper plugin;
     private final Messages messages;
@@ -45,8 +46,18 @@ public class WarpsMenu implements GuiPage {
     @Override
     public void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 54, title);
-        ItemStack filler = item(Material.MAGENTA_STAINED_GLASS_PANE, " ", null);
-        for (int i = 0; i < 54; i++) inv.setItem(i, filler);
+
+        ItemStack border = item(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 54; i++) {
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
+        }
 
         inv.setItem(SLOT_SPAWN, item(Material.RED_BED,
                 messages.get("warps.spawn"), messages.get("warps.spawn-lore")));
@@ -62,6 +73,7 @@ public class WarpsMenu implements GuiPage {
                 messages.get("warps.end"), messages.get("warps.end-lore")));
         inv.setItem(SLOT_WILD, item(Material.COMPASS,
                 messages.get("warps.wild"), messages.get("warps.wild-lore")));
+
         inv.setItem(SLOT_BACK, item(Material.ARROW,
                 messages.get("warps.back"), messages.get("warps.back-lore")));
 

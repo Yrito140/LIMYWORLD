@@ -10,18 +10,43 @@ import org.bukkit.inventory.meta.ItemMeta;
 import ru.limyworld.townhelper.LimyTownHelper;
 
 import java.util.Arrays;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Admin panel menu. Requires limyworld.admin permission.
+ * Redesigned Admin Menu (54 slots, dark theme) with target player management,
+ * gamesmode switches, vanish, god, CoreProtect inspector, world control (mobs/drops),
+ * weather/time settings, admin kits, and database logging.
  */
 public class AdminMenu implements GuiPage {
 
-    private static final int SLOT_BAN      = 10;
-    private static final int SLOT_UNBAN    = 12;
-    private static final int SLOT_LOGS     = 14;
-    private static final int SLOT_RELOAD   = 16;
-    private static final int SLOT_GAMEMODE = 28;
-    private static final int SLOT_BACK     = 49;
+    private static final int SLOT_SURVIVAL   = 10;
+    private static final int SLOT_CREATIVE   = 11;
+    private static final int SLOT_SPECTATOR  = 12;
+    private static final int SLOT_VANISH     = 13;
+    private static final int SLOT_GOD        = 14;
+    private static final int SLOT_CO_I       = 15;
+    private static final int SLOT_KIT_ADMIN  = 16;
+
+    private static final int SLOT_MOB_CLEAR  = 20;
+    private static final int SLOT_DROP_CLEAR = 21;
+    private static final int SLOT_WEATHER_SUN = 22;
+    private static final int SLOT_WEATHER_RAIN = 23;
+    private static final int SLOT_TIME_DAY   = 24;
+    private static final int SLOT_TIME_NIGHT = 25;
+
+    private static final int SLOT_RELOAD     = 29;
+
+    private static final int SLOT_TARGET_SELECT = 31;
+    private static final int SLOT_TARGET_TELEPORT = 33;
+    private static final int SLOT_TARGET_INV     = 34;
+    private static final int SLOT_TARGET_ENDER   = 35;
+    private static final int SLOT_TARGET_PUNISH  = 38;
+    private static final int SLOT_TARGET_MONEY   = 39;
+    private static final int SLOT_TARGET_CLEAR   = 40;
+
+    private static final int SLOT_BACK       = 45;
 
     private final LimyTownHelper plugin;
     private final Messages messages;
@@ -29,12 +54,15 @@ public class AdminMenu implements GuiPage {
     private final MainMenu mainMenu;
     private final String title;
 
+    // Track the target player selected by each administrator
+    private final Map<UUID, String> targets = new ConcurrentHashMap<>();
+
     public AdminMenu(LimyTownHelper plugin, Messages messages, ChatInputCollector chatInput, MainMenu mainMenu) {
         this.plugin = plugin;
         this.messages = messages;
         this.chatInput = chatInput;
         this.mainMenu = mainMenu;
-        this.title = messages.get("admin.title");
+        this.title = "§8Панель Администратора";
     }
 
     @Override
@@ -50,21 +78,54 @@ public class AdminMenu implements GuiPage {
         }
 
         Inventory inv = Bukkit.createInventory(null, 54, title);
-        ItemStack filler = item(Material.RED_STAINED_GLASS_PANE, " ", null);
-        for (int i = 0; i < 54; i++) inv.setItem(i, filler);
 
-        inv.setItem(SLOT_BAN, item(Material.BARRIER,
-                messages.get("admin.ban"), messages.get("admin.ban-lore")));
-        inv.setItem(SLOT_UNBAN, item(Material.LIME_DYE,
-                messages.get("admin.unban"), messages.get("admin.unban-lore")));
-        inv.setItem(SLOT_LOGS, item(Material.WRITABLE_BOOK,
-                messages.get("admin.logs"), messages.get("admin.logs-lore")));
-        inv.setItem(SLOT_RELOAD, item(Material.COMMAND_BLOCK,
-                messages.get("admin.reload"), messages.get("admin.reload-lore")));
-        inv.setItem(SLOT_GAMEMODE, item(Material.GOLDEN_APPLE,
-                messages.get("admin.gamemode"), messages.get("admin.gamemode-lore")));
-        inv.setItem(SLOT_BACK, item(Material.ARROW,
-                messages.get("admin.back"), messages.get("admin.back-lore")));
+        // Borders and internal fillers
+        ItemStack border = item(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 54; i++) {
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
+        }
+
+        // Action items (centered rows)
+        inv.setItem(SLOT_SURVIVAL, item(Material.SHIELD, "§a§lРежим Выживания", "§7Перейти в режим выживания.\n§7Устанавливает /gamemode survival."));
+        inv.setItem(SLOT_CREATIVE, item(Material.GOLDEN_AXE, "§a§lРежим Креатива", "§7Перейти в творческий режим.\n§7Устанавливает /gamemode creative."));
+        inv.setItem(SLOT_SPECTATOR, item(Material.ENDER_EYE, "§a§lРежим Наблюдателя", "§7Перейти в режим спектатора.\n§7Устанавливает /gamemode spectator."));
+        inv.setItem(SLOT_VANISH, item(Material.PHANTOM_MEMBRANE, "§a§lРежим Невидимки", "§7Переключить невидимость.\n§7Запускает команду /vanish."));
+        inv.setItem(SLOT_GOD, item(Material.GOLDEN_APPLE, "§a§lРежим Бога (God)", "§7Переключить бессмертие.\n§7Запускает команду /god."));
+        inv.setItem(SLOT_CO_I, item(Material.SPYGLASS, "§a§lИнспектор CoreProtect", "§7Включить инспекцию блоков.\n§7Запускает команду /co i."));
+        inv.setItem(SLOT_KIT_ADMIN, item(Material.NETHERITE_CHESTPLATE, "§a§lВыдать Админ-Кит", "§7Получить комплект предметов.\n§7Запускает команду /kit admin."));
+
+        inv.setItem(SLOT_MOB_CLEAR, item(Material.ROTTEN_FLESH, "§c§lОчистить монстров", "§7Удалить всех враждебных мобов.\n§cТребуется подтверждение."));
+        inv.setItem(SLOT_DROP_CLEAR, item(Material.HOPPER, "§c§lОчистить дроп", "§7Удалить все предметы с земли.\n§cТребуется подтверждение."));
+        inv.setItem(SLOT_WEATHER_SUN, item(Material.SUNFLOWER, "§a§lЯсная погода", "§7Установить ясную погоду.\n§7Влияет на текущий мир."));
+        inv.setItem(SLOT_WEATHER_RAIN, item(Material.WATER_BUCKET, "§a§lДождливая погода", "§7Установить дождь.\n§7Влияет на текущий мир."));
+        inv.setItem(SLOT_TIME_DAY, item(Material.CLOCK, "§a§lУстановить День", "§7Установить время на утро.\n§7Влияет на текущий мир."));
+        inv.setItem(SLOT_TIME_NIGHT, item(Material.COAL, "§a§lУстановить Ночь", "§7Установить время на ночь.\n§7Влияет на текущий мир."));
+
+        inv.setItem(SLOT_RELOAD, item(Material.COMMAND_BLOCK, "§c§lПерезагрузить плагин", "§7Перезагрузить файлы конфигурации.\n§7Обновляет кэш настроек."));
+
+        // Target Specific Actions
+        String targetName = targets.get(player.getUniqueId());
+        if (targetName == null) {
+            inv.setItem(SLOT_TARGET_SELECT, item(Material.NAME_TAG, "§b§lВыбрать цель", "§7Выберите игрока для применения\n§7административных функций."));
+        } else {
+            inv.setItem(SLOT_TARGET_SELECT, item(Material.NAME_TAG, "§a§lЦель: §e§l" + targetName, "§7Игрок выбран в качестве цели.\n§cНажмите, чтобы сбросить цель."));
+            inv.setItem(SLOT_TARGET_TELEPORT, item(Material.FEATHER, "§a§lТелепортироваться", "§7Переместиться к игроку §e" + targetName + "§7."));
+            inv.setItem(SLOT_TARGET_INV, item(Material.CHEST, "§a§lИнвентарь игрока", "§7Открыть инвентарь игрока §e" + targetName + "§7."));
+            inv.setItem(SLOT_TARGET_ENDER, item(Material.ENDER_CHEST, "§a§lЭндер-сундук", "§7Открыть эндер-сундук игрока §e" + targetName + "§7."));
+            inv.setItem(SLOT_TARGET_PUNISH, item(Material.BARRIER, "§c§lНаказать игрока", "§7Открыть панель наказаний для\n§7игрока §e" + targetName + "§7."));
+            inv.setItem(SLOT_TARGET_MONEY, item(Material.EMERALD, "§a§lУправление балансом", "§7Выдать или забрать монеты у\n§7игрока §e" + targetName + "§7."));
+            inv.setItem(SLOT_TARGET_CLEAR, item(Material.SHEARS, "§c§lСбросить цель", "§7Очистить выбранную цель."));
+        }
+
+        // Back button on border (slot 45)
+        inv.setItem(SLOT_BACK, item(Material.ARROW, "§cНазад", "§7Вернуться в главное меню"));
 
         player.openInventory(inv);
     }
@@ -76,77 +137,263 @@ public class AdminMenu implements GuiPage {
             return;
         }
 
+        String invTitle = event.getView().getTitle();
+        if (invTitle.equals("§8Выбор цели (Игроки)")) {
+            handlePlayerListClick(player, slot, event);
+            return;
+        }
+
+        UUID adminUuid = player.getUniqueId();
+        String targetName = targets.get(adminUuid);
+
         switch (slot) {
-            case SLOT_BAN:
-                chatInput.awaitInput(player,
-                        "§e" + messages.get("admin.ban-prompt"),
-                        input -> {
-                            if (!player.hasPermission("limyworld.admin")) {
-                                player.sendMessage("§cНедостаточно прав!");
-                                return;
-                            }
-                            String[] parts = input.trim().split("\\s+", 2);
-                            if (parts.length < 2) {
-                                player.sendMessage("§cИспользование: <игрок> <причина>");
-                                return;
-                            }
-                            String target = parts[0];
-                            String reason = parts[1];
-                            if (!target.matches("^[A-Za-z0-9_]{3,16}$")) {
-                                player.sendMessage("§cНекорректное имя игрока!");
-                                return;
-                            }
-                            // Sanitize reason to avoid command injection (no newlines/control chars)
-                            reason = reason.replaceAll("[\\r\\n]", " ");
-                            player.performCommand("ban " + target + " " + reason);
-                        });
+            case SLOT_SURVIVAL:
+                player.setGameMode(org.bukkit.GameMode.SURVIVAL);
+                player.sendMessage("§a[Admin] §fРежим игры изменен на §eВыживание§f.");
+                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode survival");
                 break;
-            case SLOT_UNBAN:
-                chatInput.awaitInput(player,
-                        "§e" + messages.get("admin.unban-prompt"),
-                        input -> {
-                            if (!player.hasPermission("limyworld.admin")) {
-                                player.sendMessage("§cНедостаточно прав!");
-                                return;
-                            }
-                            String target = input.trim();
-                            if (!target.matches("^[A-Za-z0-9_]{3,16}$")) {
-                                player.sendMessage("§cНекорректное имя игрока!");
-                                return;
-                            }
-                            player.performCommand("unban " + target);
-                        });
+            case SLOT_CREATIVE:
+                player.setGameMode(org.bukkit.GameMode.CREATIVE);
+                player.sendMessage("§a[Admin] §fРежим игры изменен на §eТворческий§f.");
+                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode creative");
                 break;
-            case SLOT_LOGS:
-                player.closeInventory();
-                player.performCommand("co l");
+            case SLOT_SPECTATOR:
+                player.setGameMode(org.bukkit.GameMode.SPECTATOR);
+                player.sendMessage("§a[Admin] §fРежим игры изменен на §eНаблюдатель§f.");
+                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode spectator");
                 break;
+            case SLOT_VANISH:
+                player.performCommand("vanish");
+                plugin.getDbManager().logAdminAction(player.getName(), "VANISH", player.getName(), "Toggled vanish");
+                break;
+            case SLOT_GOD:
+                player.performCommand("god");
+                plugin.getDbManager().logAdminAction(player.getName(), "GOD", player.getName(), "Toggled god mode");
+                break;
+            case SLOT_CO_I:
+                player.performCommand("co i");
+                break;
+            case SLOT_KIT_ADMIN:
+                player.performCommand("kit admin");
+                plugin.getDbManager().logAdminAction(player.getName(), "KIT", player.getName(), "Claimed admin kit");
+                break;
+
+            case SLOT_MOB_CLEAR:
+                plugin.getConfirmationMenu().open(player, "Удалить всех враждебных мобов в мирах?",
+                        () -> {
+                            clearHostiles();
+                            plugin.getDbManager().logAdminAction(player.getName(), "CLEAR_MOBS", null, "Cleared hostile mobs");
+                            open(player);
+                        },
+                        () -> open(player)
+                );
+                break;
+            case SLOT_DROP_CLEAR:
+                plugin.getConfirmationMenu().open(player, "Удалить все лежащие на земле предметы?",
+                        () -> {
+                            clearDrops();
+                            plugin.getDbManager().logAdminAction(player.getName(), "CLEAR_DROPS", null, "Cleared ground drops");
+                            open(player);
+                        },
+                        () -> open(player)
+                );
+                break;
+            case SLOT_WEATHER_SUN:
+                player.getWorld().setStorm(false);
+                player.sendMessage("§a[Admin] §fУстановлена ясная погода в мире §e" + player.getWorld().getName());
+                plugin.getDbManager().logAdminAction(player.getName(), "WEATHER", null, "Set weather clear in " + player.getWorld().getName());
+                break;
+            case SLOT_WEATHER_RAIN:
+                player.getWorld().setStorm(true);
+                player.sendMessage("§a[Admin] §fУстановлена дождливая погода в мире §e" + player.getWorld().getName());
+                plugin.getDbManager().logAdminAction(player.getName(), "WEATHER", null, "Set weather storm in " + player.getWorld().getName());
+                break;
+            case SLOT_TIME_DAY:
+                player.getWorld().setTime(1000);
+                player.sendMessage("§a[Admin] §fУстановлено время День в мире §e" + player.getWorld().getName());
+                plugin.getDbManager().logAdminAction(player.getName(), "TIME", null, "Set time day in " + player.getWorld().getName());
+                break;
+            case SLOT_TIME_NIGHT:
+                player.getWorld().setTime(13000);
+                player.sendMessage("§a[Admin] §fУстановлено время Ночь в мире §e" + player.getWorld().getName());
+                plugin.getDbManager().logAdminAction(player.getName(), "TIME", null, "Set time night in " + player.getWorld().getName());
+                break;
+
             case SLOT_RELOAD:
-                player.closeInventory();
-                plugin.reloadConfig();
-                player.sendMessage("§a" + messages.get("admin.reload-success"));
+                plugin.getConfirmationMenu().open(player, "Перезагрузить конфигурацию плагина?",
+                        () -> {
+                            plugin.reloadConfig();
+                            player.sendMessage("§a[Admin] Конфигурация успешно перезагружена.");
+                            plugin.getDbManager().logAdminAction(player.getName(), "RELOAD", null, "Reloaded plugin configuration");
+                            open(player);
+                        },
+                        () -> open(player)
+                );
                 break;
-            case SLOT_GAMEMODE:
-                chatInput.awaitInput(player,
-                        "§e" + messages.get("admin.gamemode-prompt"),
-                        input -> {
-                            if (!player.hasPermission("limyworld.admin")) {
-                                player.sendMessage("§cНедостаточно прав!");
-                                return;
-                            }
-                            String gm = input.trim().toLowerCase();
-                            if (!gm.matches("^(survival|creative|adventure|spectator|0|1|2|3)$")) {
-                                player.sendMessage("§cНекорректный режим игры!");
-                                return;
-                            }
-                            player.performCommand("gamemode " + gm);
-                        });
+
+            case SLOT_TARGET_SELECT:
+                if (targetName == null) {
+                    openPlayerListMenu(player);
+                } else {
+                    targets.remove(adminUuid);
+                    open(player);
+                }
                 break;
+            case SLOT_TARGET_TELEPORT:
+                if (targetName != null) {
+                    Player target = Bukkit.getPlayer(targetName);
+                    if (target != null) {
+                        player.teleport(target);
+                        player.sendMessage("§a[Admin] §fВы телепортировались к §e" + targetName);
+                        plugin.getDbManager().logAdminAction(player.getName(), "TELEPORT", targetName, "Teleported to player");
+                    } else {
+                        player.sendMessage("§cИгрок оффлайн.");
+                    }
+                }
+                break;
+            case SLOT_TARGET_INV:
+                if (targetName != null) {
+                    player.closeInventory();
+                    player.performCommand("openinv " + targetName);
+                    plugin.getDbManager().logAdminAction(player.getName(), "OPENINV", targetName, "Opened player inventory");
+                }
+                break;
+            case SLOT_TARGET_ENDER:
+                if (targetName != null) {
+                    player.closeInventory();
+                    player.performCommand("openender " + targetName);
+                    plugin.getDbManager().logAdminAction(player.getName(), "OPENENDER", targetName, "Opened player ender chest");
+                }
+                break;
+            case SLOT_TARGET_PUNISH:
+                if (targetName != null) {
+                    plugin.getPunishMenu().open(player, targetName);
+                }
+                break;
+            case SLOT_TARGET_MONEY:
+                if (targetName != null) {
+                    player.closeInventory();
+                    chatInput.awaitInput(player, "§e[Admin] Введите операцию и сумму (например, §agive 1000§e или §atake 500§e):",
+                            input -> {
+                                String[] parts = input.trim().split("\\s+");
+                                if (parts.length < 2) {
+                                    player.sendMessage("§cИспользование: <give|take|set> <сумма>");
+                                    return;
+                                }
+                                String action = parts[0].toLowerCase();
+                                String amountStr = parts[1];
+                                if (!action.matches("^(give|take|set)$")) {
+                                    player.sendMessage("§cНекорректная операция! Используйте: give, take или set");
+                                    return;
+                                }
+                                double amount;
+                                try {
+                                    amount = Double.parseDouble(amountStr);
+                                    if (amount < 0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
+                                        player.sendMessage("§cНекорректная сумма.");
+                                        return;
+                                    }
+                                } catch (NumberFormatException e) {
+                                    player.sendMessage("§cСумма должна быть числом.");
+                                    return;
+                                }
+
+                                String cmd = "eco " + action + " " + targetName + " " + Math.round(amount);
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                                player.sendMessage("§a[Admin] Выполнено: §f" + cmd);
+                                plugin.getDbManager().logAdminAction(player.getName(), "ECONOMY", targetName, action.toUpperCase() + " " + Math.round(amount) + " coins");
+                            }
+                    );
+                }
+                break;
+            case SLOT_TARGET_CLEAR:
+                targets.remove(adminUuid);
+                open(player);
+                break;
+
             case SLOT_BACK:
                 mainMenu.open(player);
                 break;
-            default:
-                break;
+        }
+    }
+
+    public void openPlayerListMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(null, 54, "§8Выбор цели (Игроки)");
+
+        ItemStack border = item(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 54; i++) {
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
+        }
+
+        int[] slots = {
+                10, 11, 12, 13, 14, 15, 16,
+                19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34,
+                37, 38, 39, 40, 41, 42, 43
+        };
+
+        int idx = 0;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (idx >= slots.length) break;
+            inv.setItem(slots[idx++], item(Material.PAPER, "§a" + online.getName(), "§7Нажмите для выбора цели."));
+        }
+
+        inv.setItem(45, item(Material.ARROW, "§cНазад", "§7Вернуться в админ меню"));
+        player.openInventory(inv);
+    }
+
+    private void handlePlayerListClick(Player player, int slot, InventoryClickEvent event) {
+        if (slot == 45) {
+            open(player);
+            return;
+        }
+        ItemStack item = event.getCurrentItem();
+        if (item == null || item.getType() != Material.PAPER) return;
+
+        String name = item.getItemMeta().getDisplayName().substring(2); // strip §a
+        targets.put(player.getUniqueId(), name);
+        player.sendMessage("§a[Admin] §fВы выбрали цель: §e" + name);
+        open(player);
+    }
+
+    private void clearHostiles() {
+        int count = 0;
+        for (org.bukkit.World world : Bukkit.getWorlds()) {
+            for (org.bukkit.entity.Entity entity : world.getEntities()) {
+                if (entity instanceof org.bukkit.entity.Monster) {
+                    entity.remove();
+                    count++;
+                }
+            }
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("limyworld.admin")) {
+                online.sendMessage("§8[§bAdmin§8] §fУспешно удалено §e" + count + " §fвраждебных мобов во всех мирах.");
+            }
+        }
+    }
+
+    private void clearDrops() {
+        int count = 0;
+        for (org.bukkit.World world : Bukkit.getWorlds()) {
+            for (org.bukkit.entity.Entity entity : world.getEntities()) {
+                if (entity instanceof org.bukkit.entity.Item) {
+                    entity.remove();
+                    count++;
+                }
+            }
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("limyworld.admin")) {
+                online.sendMessage("§8[§bAdmin§8] §fУспешно удалено §e" + count + " §fлежащих предметов во всех мирах.");
+            }
         }
     }
 
