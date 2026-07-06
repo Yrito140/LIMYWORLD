@@ -7,10 +7,19 @@ site/.env.test.local
 site/.env.production.local
 limyworld_bot/.env
 
-# Python virtual environment
+# Python virtual environment & bundled runtimes (must never be committed)
 __pycache__/
 *.pyc
+*.pyd
 limyworld_bot/venv/
+python/
+maven_extracted/
+
+# Compiled / binary artifacts
+*.class
+*.dll
+*.exe
+*.dat
 
 # Logs
 *.log
