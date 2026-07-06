@@ -1,0 +1,3 @@
+-- Migration 04: Daily Rewards columns
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_streak INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_reward_claim BIGINT NOT NULL DEFAULT 0;

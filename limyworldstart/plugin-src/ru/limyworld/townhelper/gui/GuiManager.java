@@ -1,5 +1,6 @@
 package ru.limyworld.townhelper.gui;
 
+import org.bukkit.Sound;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -21,6 +22,10 @@ public class GuiManager implements Listener {
         pages.put(page.getTitle(), page);
     }
 
+    public void register(String customTitle, GuiPage page) {
+        pages.put(customTitle, page);
+    }
+
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         String title = event.getView().getTitle();
@@ -32,6 +37,9 @@ public class GuiManager implements Listener {
         if (event.getCurrentItem() == null) return;
 
         Player player = (Player) event.getWhoClicked();
+        try {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.0f);
+        } catch (Exception ignored) {}
         page.onClick(player, event.getRawSlot(), event);
     }
 

@@ -1,8 +1,10 @@
 package ru.limyworld.townhelper;
 
+import com.google.gson.Gson;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.bukkit.entity.Player;
+import redis.clients.jedis.Jedis;
 
 import java.io.File;
 import java.sql.Connection;
@@ -53,9 +55,16 @@ public class DatabaseManager {
 
     private final Config config;
     private HikariDataSource dataSource;
+    private RedisPublisher redisPublisher;
+    private static final Gson GSON = new Gson();
 
     public DatabaseManager(Config config) {
+        this(config, null);
+    }
+
+    public DatabaseManager(Config config, RedisPublisher redisPublisher) {
         this.config = config;
+        this.redisPublisher = redisPublisher;
         try {
             HikariConfig hikari = new HikariConfig();
             hikari.setJdbcUrl(config.jdbcUrl);
@@ -119,6 +128,21 @@ public class DatabaseManager {
         return dataSource != null && !dataSource.isClosed();
     }
 
+    private String getCacheKey(String nickname) {
+        return "limyworld:cache:player:" + nickname.toLowerCase();
+    }
+
+    public void invalidateCache(String nickname) {
+        if (redisPublisher == null) return;
+        try (Jedis jedis = redisPublisher.getResource()) {
+            if (jedis != null) {
+                jedis.del(getCacheKey(nickname));
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
     public void close() {
         if (dataSource != null && !dataSource.isClosed()) {
             dataSource.close();
@@ -155,15 +179,30 @@ public class DatabaseManager {
      * Load player statistics from database.
      */
     public PlayerStats loadPlayerData(Player player) {
+        String nickname = player.getName();
+        String cacheKey = getCacheKey(nickname);
+        if (redisPublisher != null) {
+            try (Jedis jedis = redisPublisher.getResource()) {
+                if (jedis != null) {
+                    String cached = jedis.get(cacheKey);
+                    if (cached != null) {
+                        return GSON.fromJson(cached, PlayerStats.class);
+                    }
+                }
+            } catch (Exception e) {
+                // fallback to database
+            }
+        }
+
         String query = "SELECT balance, rank, state, playtime, kills, deaths, login_ip, login_date, telegram_id, two_factor_enabled FROM users WHERE LOWER(nickname) = LOWER(?)";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(query)) {
-            ps.setString(1, player.getName());
+            ps.setString(1, nickname);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Long tgId = rs.getObject("telegram_id") != null ? rs.getLong("telegram_id") : null;
                     boolean tfe = rs.getBoolean("two_factor_enabled");
-                    return new PlayerStats(
+                    PlayerStats stats = new PlayerStats(
                             rs.getDouble("balance"),
                             rs.getString("rank"),
                             rs.getString("state"),
@@ -175,6 +214,17 @@ public class DatabaseManager {
                             tgId,
                             tfe
                     );
+
+                    if (redisPublisher != null) {
+                        try (Jedis jedis = redisPublisher.getResource()) {
+                            if (jedis != null) {
+                                jedis.setex(cacheKey, 300, GSON.toJson(stats));
+                            }
+                        } catch (Exception e) {
+                            // ignore
+                        }
+                    }
+                    return stats;
                 }
             }
         } catch (SQLException e) {
@@ -183,9 +233,6 @@ public class DatabaseManager {
         return null;
     }
 
-    /**
-     * Save/Sync player statistics back to the database.
-     */
     public void savePlayerData(Player player, double balance, String rank, String state, long playtime, int kills, int deaths) {
         String query = "UPDATE users SET balance = ?, rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
         try (Connection conn = getConnection();
@@ -199,6 +246,7 @@ public class DatabaseManager {
             ps.setString(7, player.getUniqueId().toString());
             ps.setString(8, player.getName());
             ps.executeUpdate();
+            invalidateCache(player.getName());
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -246,6 +294,7 @@ public class DatabaseManager {
             ps.setString(3, registrationIp);
             ps.setString(4, player.getName());
             ps.executeUpdate();
+            invalidateCache(player.getName());
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -281,6 +330,7 @@ public class DatabaseManager {
             ps.setLong(2, loginDateMs);
             ps.setString(3, nickname);
             ps.executeUpdate();
+            invalidateCache(nickname);
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -296,6 +346,20 @@ public class DatabaseManager {
             ps.setString(1, newHash);
             ps.setString(2, nickname);
             ps.executeUpdate();
+            invalidateCache(nickname);
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void updatePlayerRank(String nickname, String rank) {
+        String query = "UPDATE users SET rank = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, rank);
+            ps.setString(2, nickname);
+            ps.executeUpdate();
+            invalidateCache(nickname);
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -330,6 +394,7 @@ public class DatabaseManager {
             ps.setString(1, email);
             ps.setString(2, nickname);
             ps.executeUpdate();
+            invalidateCache(nickname);
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -368,6 +433,7 @@ public class DatabaseManager {
             }
             ps.setString(2, nickname);
             ps.executeUpdate();
+            invalidateCache(nickname);
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -432,6 +498,77 @@ public class DatabaseManager {
             e.printStackTrace();
         }
         return false;
+    }
+
+    public int getDailyStreak(String nickname) {
+        String query = "SELECT daily_streak FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("daily_streak");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0;
+    }
+
+    public long getLastRewardClaim(String nickname) {
+        String query = "SELECT last_reward_claim FROM users WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setString(1, nickname);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getLong("last_reward_claim");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0;
+    }
+
+    public void updateDailyReward(String nickname, int newStreak, long claimTime) {
+        String query = "UPDATE users SET daily_streak = ?, last_reward_claim = ? WHERE LOWER(nickname) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setInt(1, newStreak);
+            ps.setLong(2, claimTime);
+            ps.setString(3, nickname);
+            ps.executeUpdate();
+            invalidateCache(nickname);
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void logAdminAction(String admin, String action, String target, String details) {
+        String createTableQuery = "CREATE TABLE IF NOT EXISTS admin_logs (" +
+                "timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                "admin VARCHAR(64), " +
+                "action VARCHAR(64), " +
+                "target VARCHAR(64), " +
+                "details VARCHAR(255)" +
+                ")";
+        String insertQuery = "INSERT INTO admin_logs (admin, action, target, details) VALUES (?, ?, ?, ?)";
+        try (Connection conn = getConnection()) {
+            try (PreparedStatement psCreate = conn.prepareStatement(createTableQuery)) {
+                psCreate.executeUpdate();
+            }
+            try (PreparedStatement psInsert = conn.prepareStatement(insertQuery)) {
+                psInsert.setString(1, admin);
+                psInsert.setString(2, action);
+                psInsert.setString(3, target != null ? target : "");
+                psInsert.setString(4, details != null ? details : "");
+                psInsert.executeUpdate();
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
 
     public static class PlayerStats {

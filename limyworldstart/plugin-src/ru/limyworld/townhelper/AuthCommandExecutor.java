@@ -178,14 +178,19 @@ public class AuthCommandExecutor implements CommandExecutor {
         if (stats.twoFactorEnabled && stats.telegramId != null) {
             String code = dbManager.createOtp(player.getName(), "login");
             if (code != null) {
+                String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
                 JsonObject json = new JsonObject();
+                json.addProperty("type", "2fa_request");
+                json.addProperty("player", player.getName());
                 json.addProperty("telegram_id", stats.telegramId);
-                json.addProperty("text", "Ваш код для входа в игру: `" + code + "`");
+                json.addProperty("ip", playerIp);
+                json.addProperty("code", code);
+                json.addProperty("last_ip", stats.loginIp != null ? stats.loginIp : "");
                 redisPublisher.publishMessage("limyworld:bot_messages", json.toString());
             }
 
             pendingTwoFactor.add(uuid);
-            player.sendMessage("§e[Безопасность] §fВам отправлен код в Telegram. Введите его: §a/2fa <код>");
+            player.sendMessage("§e[Безопасность] §fВам отправлен запрос подтверждения в Telegram. Подтвердите его в боте или введите: §a/2fa <код>");
             return true;
         }
 
@@ -228,6 +233,28 @@ public class AuthCommandExecutor implements CommandExecutor {
                     }
                 }
             }
+        }
+    }
+
+    public void confirm2FAExternally(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!pendingTwoFactor.contains(uuid)) {
+            return;
+        }
+        
+        pendingTwoFactor.remove(uuid);
+        unauthenticated.remove(uuid);
+        
+        player.sendMessage("§aДвухфакторная аутентификация подтверждена через Telegram! Вы успешно вошли в игру.");
+        player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+        
+        long now = System.currentTimeMillis();
+        String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
+        dbManager.recordLogin(player.getName(), playerIp, now);
+
+        DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
+        if (stats != null) {
+            applyLoadedStats(player, stats);
         }
     }
 }

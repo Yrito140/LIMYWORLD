@@ -58,7 +58,6 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
     private LuckPerms luckPerms;
 
     private AuthCommandExecutor authExecutor;
-    private TownyMenuManager townyMenuManager;
     private StatsPublisher statsPublisher;
 
     private GuiManager guiManager;
@@ -69,6 +68,14 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
     private EconomyMenu economyMenu;
     private WarpsMenu warpsMenu;
     private AdminMenu adminMenu;
+    private DailyRewardsMenu dailyRewardsMenu;
+    private TownyMenu townyMenu;
+    private PartiesMenu partiesMenu;
+    private SkinsMenu skinsMenu;
+    private GSitMenu gSitMenu;
+    private RanksMenu ranksMenu;
+    private PunishMenu punishMenu;
+    private ConfirmationMenu confirmationMenu;
 
     // Auth state — concurrent because async chat events may touch it.
     private final Set<UUID> unauthenticated = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -110,13 +117,13 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                 cfg.getString("redis.channel", "limyworld:stats")
         );
 
-        this.dbManager = new DatabaseManager(dbCfg);
+        this.redisPublisher = new RedisPublisher(redisCfg);
+        this.dbManager = new DatabaseManager(dbCfg, redisPublisher);
         if (!dbManager.isAvailable()) {
             getLogger().severe("DatabaseManager initialization failed! Disabling plugin to prevent silent data loss.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        this.redisPublisher = new RedisPublisher(redisCfg);
         
         // Start Redis Subscriber for deliveries
         this.redisSubscriber = new RedisSubscriber(this, redisCfg);
@@ -126,7 +133,6 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         setupLuckPerms();
 
         this.authExecutor = new AuthCommandExecutor(this, dbManager, redisPublisher, unauthenticated, pendingTwoFactor);
-        this.townyMenuManager = new TownyMenuManager(this);
         this.statsPublisher = new StatsPublisher(this, redisPublisher);
 
         // GUI framework
@@ -140,7 +146,16 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         this.economyMenu = new EconomyMenu(this, messages, chatInput, mainMenu);
         this.warpsMenu = new WarpsMenu(this, messages, mainMenu);
         this.adminMenu = new AdminMenu(this, messages, chatInput, mainMenu);
-        mainMenu.setSubMenus(profileMenu, shopMenu, economyMenu, warpsMenu, adminMenu);
+        this.dailyRewardsMenu = new DailyRewardsMenu(this, messages, mainMenu);
+        this.townyMenu = new TownyMenu(this, messages, chatInput, mainMenu);
+        this.partiesMenu = new PartiesMenu(this, messages, chatInput, mainMenu);
+        this.skinsMenu = new SkinsMenu(this, messages, chatInput, mainMenu);
+        this.gSitMenu = new GSitMenu(this, messages, mainMenu);
+        this.ranksMenu = new RanksMenu(this, messages, mainMenu);
+        this.punishMenu = new PunishMenu(this, messages, mainMenu, chatInput);
+        this.confirmationMenu = new ConfirmationMenu();
+
+        mainMenu.setSubMenus(profileMenu, shopMenu, economyMenu, warpsMenu, adminMenu, dailyRewardsMenu, townyMenu, partiesMenu, skinsMenu, gSitMenu, ranksMenu);
 
         guiManager.register(mainMenu);
         guiManager.register(profileMenu);
@@ -148,9 +163,22 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         guiManager.register(economyMenu);
         guiManager.register(warpsMenu);
         guiManager.register(adminMenu);
+        guiManager.register("§8Выбор цели (Игроки)", adminMenu);
+        guiManager.register(dailyRewardsMenu);
+        guiManager.register(townyMenu);
+        guiManager.register(townyMenu.getSettingsTitle(), townyMenu);
+        guiManager.register(partiesMenu);
+        guiManager.register(skinsMenu);
+        guiManager.register(gSitMenu);
+        guiManager.register(ranksMenu);
+        guiManager.register(punishMenu);
+        guiManager.register(confirmationMenu);
 
         if (getCommand("tmenu") != null) {
-            getCommand("tmenu").setExecutor(townyMenuManager);
+            getCommand("tmenu").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) townyMenu.open((Player) sender);
+                return true;
+            });
         }
         if (getCommand("login") != null) {
             getCommand("login").setExecutor(authExecutor);
@@ -176,7 +204,17 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                     } else if (sub.equals("warps") || sub.equals("w")) {
                         warpsMenu.open(player);
                     } else if (sub.equals("towny") || sub.equals("t") || sub.equals("tmenu")) {
-                        player.performCommand("tmenu");
+                        townyMenu.open(player);
+                    } else if (sub.equals("party") || sub.equals("pmenu") || sub.equals("pgui")) {
+                        partiesMenu.open(player);
+                    } else if (sub.equals("skin") || sub.equals("skins") || sub.equals("skinmenu")) {
+                        skinsMenu.open(player);
+                    } else if (sub.equals("pose") || sub.equals("poses") || sub.equals("gsit")) {
+                        gSitMenu.open(player);
+                    } else if (sub.equals("ranks") || sub.equals("vip") || sub.equals("ranksmenu")) {
+                        ranksMenu.open(player);
+                    } else if (sub.equals("daily") || sub.equals("d") || sub.equals("reward")) {
+                        dailyRewardsMenu.open(player);
                     } else if (sub.equals("admin") || sub.equals("a")) {
                         if (player.hasPermission("limyworld.admin")) {
                             adminMenu.open(player);
@@ -189,6 +227,12 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                 } else {
                     mainMenu.open(player);
                 }
+                return true;
+            });
+        }
+        if (getCommand("daily") != null) {
+            getCommand("daily").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) dailyRewardsMenu.open((Player) sender);
                 return true;
             });
         }
@@ -220,11 +264,94 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                 return true;
             });
         }
+        if (getCommand("pgui") != null) {
+            getCommand("pgui").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) partiesMenu.open((Player) sender);
+                return true;
+            });
+        }
+        if (getCommand("skinmenu") != null) {
+            getCommand("skinmenu").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) skinsMenu.open((Player) sender);
+                return true;
+            });
+        }
+        if (getCommand("pose") != null) {
+            getCommand("pose").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) gSitMenu.open((Player) sender);
+                return true;
+            });
+        }
+        if (getCommand("ranks") != null) {
+            getCommand("ranks").setExecutor((sender, cmd, label, args) -> {
+                if (sender instanceof Player) ranksMenu.open((Player) sender);
+                return true;
+            });
+        }
+        if (getCommand("punish") != null) {
+            getCommand("punish").setExecutor((sender, cmd, label, args) -> {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage("§cЭту команду может выполнять только игрок!");
+                    return true;
+                }
+                Player player = (Player) sender;
+                if (!player.hasPermission("limyworld.staff")) {
+                    player.sendMessage("§c" + messages.get("messages.no-permission"));
+                    return true;
+                }
+                if (args.length < 1) {
+                    player.sendMessage("§cИспользование: /punish <игрок>");
+                    return true;
+                }
+                punishMenu.open(player, args[0]);
+                return true;
+            });
+        }
+
+        if (getCommand("admin") != null) {
+            getCommand("admin").setExecutor((sender, cmd, label, args) -> {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage("§cЭту команду может выполнять только игрок!");
+                    return true;
+                }
+                Player player = (Player) sender;
+                if (player.hasPermission("limyworld.admin")) {
+                    adminMenu.open(player);
+                } else {
+                    player.sendMessage("§c" + messages.get("messages.no-permission"));
+                }
+                return true;
+            });
+        }
+        if (getCommand("glow") != null) {
+            getCommand("glow").setExecutor((sender, cmd, label, args) -> {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage("§cЭту команду может выполнять только игрок!");
+                    return true;
+                }
+                Player player = (Player) sender;
+                if (player.hasPermission("limyworld.glow")) {
+                    boolean current = player.isGlowing();
+                    player.setGlowing(!current);
+                    player.sendMessage(current ? "§8[§bGlow§8] §fСвечение §cвыключено§f." : "§8[§bGlow§8] §fСвечение §aвключено§f.");
+                } else {
+                    player.sendMessage("§c" + messages.get("messages.no-permission"));
+                }
+                return true;
+            });
+        }
 
         Bukkit.getPluginManager().registerEvents(this, this);
-        Bukkit.getPluginManager().registerEvents(townyMenuManager, this);
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(chatInput, this);
+
+        // Apply clean chat gamerules to all worlds
+        for (org.bukkit.World world : Bukkit.getWorlds()) {
+            try {
+                world.setGameRule(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS, false);
+                world.setGameRule(org.bukkit.GameRule.LOG_ADMIN_COMMANDS, false);
+            } catch (Exception ignored) {}
+        }
 
         long intervalTicks = cfg.getLong("stats.publish-interval-ticks", 100L);
         statsPublisher.schedule(intervalTicks);
@@ -308,8 +435,14 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoin(PlayerJoinEvent event) {
+        event.setJoinMessage(null);
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
+
+        try {
+            player.getWorld().setGameRule(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS, false);
+            player.getWorld().setGameRule(org.bukkit.GameRule.LOG_ADMIN_COMMANDS, false);
+        } catch (Exception ignored) {}
 
         if (dbManager.isPlayerBanned(uuid)) {
             player.kickPlayer("§cВаш аккаунт заблокирован на этом сервере!");
@@ -328,19 +461,47 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
             stats = dbManager.loadPlayerData(player);
         }
 
-        if (stats != null && stats.twoFactorEnabled && stats.telegramId != null) {
+        boolean isStaff = false;
+        if (player.hasPermission("limyworld.staff") || player.isOp()) {
+            isStaff = true;
+        } else if (luckPerms != null) {
+            User user = luckPerms.getUserManager().getUser(uuid);
+            if (user != null) {
+                String grp = user.getPrimaryGroup().toLowerCase();
+                if (grp.equals("helper") || grp.equals("moder") || grp.equals("gladmin") || grp.equals("owner")) {
+                    isStaff = true;
+                }
+            }
+        }
+
+        boolean force2fa = false;
+        if (isStaff && stats != null && stats.telegramId != null) {
+            String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
+            String lastIp = stats.loginIp;
+            if (lastIp != null && !playerIp.equals(lastIp)) {
+                force2fa = true;
+                getLogger().warning("Strict 2FA enforced for staff member " + player.getName() + " due to IP change (Current: " + playerIp + ", Last: " + lastIp + ")");
+            }
+        }
+
+        if (stats != null && (stats.twoFactorEnabled || force2fa) && stats.telegramId != null) {
             unauthenticated.add(uuid);
             pendingTwoFactor.add(uuid);
             
             String code = dbManager.createOtp(player.getName(), "login");
             if (code != null) {
+                String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
                 com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+                json.addProperty("type", "2fa_request");
+                json.addProperty("player", player.getName());
                 json.addProperty("telegram_id", stats.telegramId);
-                json.addProperty("text", "Ваш код для входа в игру: `" + code + "`");
+                json.addProperty("ip", playerIp);
+                json.addProperty("code", code);
+                json.addProperty("last_ip", stats.loginIp != null ? stats.loginIp : "");
                 redisPublisher.publishMessage("limyworld:bot_messages", json.toString());
             }
             
-            player.sendMessage("§e[Безопасность] §fВам отправлен код в Telegram. Введите его: §a/2fa <код>");
+            player.sendMessage("§e[Безопасность] §fВам отправлен запрос подтверждения в Telegram. Подтвердите его в боте или введите: §a/2fa <код>");
             return;
         }
 
@@ -353,6 +514,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
+        event.setQuitMessage(null);
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         if (!unauthenticated.contains(uuid)) {
@@ -422,6 +584,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
+        event.setDeathMessage(null);
         Player victim = event.getEntity();
         UUID victimUuid = victim.getUniqueId();
 
@@ -549,6 +712,36 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         } else if (command.equals("profile")) {
             event.setCancelled(true);
             profileMenu.open(player);
+        } else if (command.equals("daily") || command.equals("reward") || command.equals("rewards") || command.equals("dailyrewards")) {
+            event.setCancelled(true);
+            dailyRewardsMenu.open(player);
+        } else if (command.equals("tgui") || command.equals("tmenu") || command.equals("towny") || command.equals("tm")) {
+            event.setCancelled(true);
+            townyMenu.open(player);
+        } else if (command.equals("pgui") || command.equals("party") || command.equals("partymenu") || command.equals("pm")) {
+            event.setCancelled(true);
+            partiesMenu.open(player);
+        } else if (command.equals("skinmenu") || command.equals("skins") || command.equals("skinsmenu")) {
+            event.setCancelled(true);
+            skinsMenu.open(player);
+        } else if (command.equals("pose") || command.equals("poses") || command.equals("gsit")) {
+            event.setCancelled(true);
+            gSitMenu.open(player);
+        } else if (command.equals("ranks") || command.equals("vip") || command.equals("ranksmenu")) {
+            event.setCancelled(true);
+            ranksMenu.open(player);
         }
+    }
+
+    public AuthCommandExecutor getAuthExecutor() {
+        return authExecutor;
+    }
+
+    public PunishMenu getPunishMenu() {
+        return punishMenu;
+    }
+
+    public ConfirmationMenu getConfirmationMenu() {
+        return confirmationMenu;
     }
 }

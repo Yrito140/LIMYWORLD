@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPubSub;
@@ -51,12 +52,16 @@ public class RedisSubscriber {
                     pubSub = new JedisPubSub() {
                         @Override
                         public void onMessage(String channel, String message) {
-                            handleMessage(message);
+                            if ("limyworld:auth_confirmations".equals(channel)) {
+                                handleAuthConfirmation(message);
+                            } else {
+                                handleMessage(message);
+                            }
                         }
                     };
 
-                    plugin.getLogger().info("Subscribed to Redis channel: " + "limyworld:deliveries");
-                    jedis.subscribe(pubSub, "limyworld:deliveries");
+                    plugin.getLogger().info("Subscribed to Redis channels: limyworld:deliveries, limyworld:auth_confirmations");
+                    jedis.subscribe(pubSub, "limyworld:deliveries", "limyworld:auth_confirmations");
 
                 } catch (Exception e) {
                     if (!Thread.currentThread().isInterrupted()) {
@@ -117,6 +122,30 @@ public class RedisSubscriber {
             }
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to parse delivery message: " + message, e);
+        }
+    }
+
+    private void handleAuthConfirmation(String message) {
+        try {
+            JsonObject json = GSON.fromJson(message, JsonObject.class);
+            if (json.has("player") && json.has("status")) {
+                String player = json.get("player").getAsString();
+                String status = json.get("status").getAsString();
+                
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player p = Bukkit.getPlayerExact(player);
+                    if (p != null) {
+                        LimyTownHelper limyPlugin = (LimyTownHelper) plugin;
+                        if ("approved".equals(status)) {
+                            limyPlugin.getAuthExecutor().confirm2FAExternally(p);
+                        } else if ("denied".equals(status)) {
+                            p.kickPlayer("§cВход отклонен через Telegram.");
+                        }
+                    }
+                });
+            }
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to parse auth confirmation: " + message, e);
         }
     }
 

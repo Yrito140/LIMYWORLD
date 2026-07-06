@@ -67,6 +67,15 @@ public class RedisPublisher {
         }
     }
 
+    public Jedis getResource() {
+        if (pool == null || pool.isClosed()) return null;
+        try {
+            return pool.getResource();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public void close() {
         if (pool != null && !pool.isClosed()) {
             pool.close();

@@ -7,15 +7,13 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Arrays;
-import java.util.List;
 
 /**
  * The server-wide main menu opened via /menu.
- * Buttons are stubs that will be wired to sub-menus in later phases.
+ * Redesigned to 54 slots (6 rows), dark style.
  */
 public class MainMenu implements GuiPage {
 
@@ -23,39 +21,48 @@ public class MainMenu implements GuiPage {
     private final Messages messages;
     private final String title;
 
-    // Sub-menus set after construction (circular dependency with MainMenu)
     private ProfileMenu profileMenu;
     private ShopMenu shopMenu;
     private EconomyMenu economyMenu;
     private WarpsMenu warpsMenu;
     private AdminMenu adminMenu;
+    private DailyRewardsMenu dailyRewardsMenu;
+    private TownyMenu townyMenu;
+    private PartiesMenu partiesMenu;
+    private SkinsMenu skinsMenu;
+    private GSitMenu gSitMenu;
+    private RanksMenu ranksMenu;
 
-    // Slot assignments (6-row = 54 slots)
-    private static final int SLOT_PROFILE    = 10;
-    private static final int SLOT_SHOP       = 12;
-    private static final int SLOT_CRATES     = 14;
-    private static final int SLOT_PRIVILEGES = 16;
-    private static final int SLOT_TOWNY      = 28;
-    private static final int SLOT_ECONOMY    = 30;
-    private static final int SLOT_WARPS      = 32;
-    private static final int SLOT_SECURITY   = 34;
-    private static final int SLOT_ADMIN      = 40;
-    private static final int SLOT_CLOSE      = 49;
+    // Slot assignments (54 slots)
+    private static final int SLOT_PROFILE    = 20;
+    private static final int SLOT_TOWNY      = 22;
+    private static final int SLOT_SHOP       = 24;
+    private static final int SLOT_WARPS      = 30;
+    private static final int SLOT_ADMIN      = 32;
+    private static final int SLOT_CLOSE      = 45; // Bottom left corner for consistency
 
     public MainMenu(JavaPlugin plugin, Messages messages) {
         this.plugin = plugin;
         this.messages = messages;
-        this.title = messages.get("menu.title");
+        this.title = "§8Главное Меню";
     }
 
-    /** Called after all sub-menus are constructed to break the circular dependency. */
     public void setSubMenus(ProfileMenu profileMenu, ShopMenu shopMenu,
-                            EconomyMenu economyMenu, WarpsMenu warpsMenu, AdminMenu adminMenu) {
+                            EconomyMenu economyMenu, WarpsMenu warpsMenu, AdminMenu adminMenu,
+                            DailyRewardsMenu dailyRewardsMenu, TownyMenu townyMenu,
+                            PartiesMenu partiesMenu, SkinsMenu skinsMenu,
+                            GSitMenu gSitMenu, RanksMenu ranksMenu) {
         this.profileMenu = profileMenu;
         this.shopMenu = shopMenu;
         this.economyMenu = economyMenu;
         this.warpsMenu = warpsMenu;
         this.adminMenu = adminMenu;
+        this.dailyRewardsMenu = dailyRewardsMenu;
+        this.townyMenu = townyMenu;
+        this.partiesMenu = partiesMenu;
+        this.skinsMenu = skinsMenu;
+        this.gSitMenu = gSitMenu;
+        this.ranksMenu = ranksMenu;
     }
 
     @Override
@@ -67,55 +74,44 @@ public class MainMenu implements GuiPage {
     public void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 54, title);
 
-        // Glass pane border
-        ItemStack filler = createItem(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack border = createItem(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack internalFiller = createItem(Material.GRAY_STAINED_GLASS_PANE, " ", null);
         for (int i = 0; i < 54; i++) {
-            inv.setItem(i, filler);
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, internalFiller);
+            }
         }
 
-        // Content slots
-        inv.setItem(SLOT_PROFILE, createSkull(player,
-                messages.get("menu.profile"),
-                messages.get("menu.profile-lore")));
-
-        inv.setItem(SLOT_SHOP, createItem(Material.CHEST,
-                messages.get("menu.shop"),
-                messages.get("menu.shop-lore")));
-
-        inv.setItem(SLOT_CRATES, createItem(Material.TRIPWIRE_HOOK,
-                messages.get("menu.crates"),
-                messages.get("menu.crates-lore")));
-
-        inv.setItem(SLOT_PRIVILEGES, createItem(Material.DIAMOND,
-                messages.get("menu.privileges"),
-                messages.get("menu.privileges-lore")));
+        inv.setItem(SLOT_PROFILE, createItem(Material.COMPASS,
+                "§a§lПрофиль",
+                "§7Просмотр вашей статистики\n§7и управление аккаунтом.\n§eНажмите для открытия"));
 
         inv.setItem(SLOT_TOWNY, createItem(Material.GRASS_BLOCK,
-                messages.get("menu.towny"),
-                messages.get("menu.towny-lore")));
+                "§b§lГород",
+                "§7Управление вашим городом\n§7и нацией.\n§eНажмите для открытия"));
 
-        inv.setItem(SLOT_ECONOMY, createItem(Material.GOLD_INGOT,
-                messages.get("menu.economy"),
-                messages.get("menu.economy-lore")));
+        inv.setItem(SLOT_SHOP, createItem(Material.DIAMOND,
+                "§a§lДонат",
+                "§7Просмотр и покупка\n§7привилегий сервера.\n§eНажмите для открытия"));
 
         inv.setItem(SLOT_WARPS, createItem(Material.ENDER_PEARL,
-                messages.get("menu.warps"),
-                messages.get("menu.warps-lore")));
-
-        inv.setItem(SLOT_SECURITY, createItem(Material.SHIELD,
-                "§eБезопасность (2FA)",
-                "§fЗащитите свой аккаунт!\n§fНажмите для привязки Telegram"));
+                "§b§lТелепортация",
+                "§7Быстрое перемещение\n§7на спавн и варпы.\n§eНажмите для открытия"));
 
         // Admin — only visible to players with permission
         if (player.hasPermission("limyworld.admin")) {
             inv.setItem(SLOT_ADMIN, createItem(Material.COMMAND_BLOCK,
-                    messages.get("menu.admin"),
-                    messages.get("menu.admin-lore")));
+                    "§c§lАдмин Панель",
+                    "§7Управление сервером.\n§eНажмите для открытия"));
         }
 
         inv.setItem(SLOT_CLOSE, createItem(Material.BARRIER,
-                messages.get("menu.close"),
-                messages.get("menu.close-lore")));
+                "§cЗакрыть",
+                "§7Закрыть игровое меню"));
 
         player.openInventory(inv);
     }
@@ -126,22 +122,11 @@ public class MainMenu implements GuiPage {
             case SLOT_PROFILE:
                 if (profileMenu != null) profileMenu.open(player);
                 break;
-            case SLOT_SHOP:
-            case SLOT_CRATES:
-            case SLOT_PRIVILEGES:
-                if (shopMenu != null) shopMenu.open(player);
-                break;
-            case SLOT_SECURITY:
-                player.closeInventory();
-                player.sendMessage("§e[Безопасность] §fЧтобы привязать аккаунт к Telegram, перейдите в бота §b@limyworld_bot§f и введите команду: §a/start");
-                player.sendMessage("§fВаш ID для привязки: §b" + player.getUniqueId().toString());
-                break;
             case SLOT_TOWNY:
-                player.closeInventory();
-                player.performCommand("tmenu");
+                if (townyMenu != null) townyMenu.open(player);
                 break;
-            case SLOT_ECONOMY:
-                if (economyMenu != null) economyMenu.open(player);
+            case SLOT_SHOP:
+                if (ranksMenu != null) ranksMenu.open(player);
                 break;
             case SLOT_WARPS:
                 if (warpsMenu != null) warpsMenu.open(player);
@@ -161,8 +146,6 @@ public class MainMenu implements GuiPage {
         }
     }
 
-    // --- Item builders ---
-
     private ItemStack createItem(Material material, String name, String lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -174,19 +157,5 @@ public class MainMenu implements GuiPage {
             item.setItemMeta(meta);
         }
         return item;
-    }
-
-    private ItemStack createSkull(Player player, String name, String lore) {
-        ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) skull.getItemMeta();
-        if (meta != null) {
-            meta.setOwningPlayer(player);
-            meta.setDisplayName(name);
-            if (lore != null) {
-                meta.setLore(Arrays.asList(lore.split("\n")));
-            }
-            skull.setItemMeta(meta);
-        }
-        return skull;
     }
 }

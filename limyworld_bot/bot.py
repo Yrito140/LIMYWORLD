@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asyncio
@@ -229,6 +229,36 @@ async def verify_otp_handler(message: types.Message):
         await message.answer("Неверный код. Пожалуйста, попробуйте ещё раз:")
 
 
+@dp.callback_query(F.data.startswith("auth_"))
+async def auth_callback_handler(callback: types.CallbackQuery):
+    parts = callback.data.split(":")
+    action = parts[0]
+    player = parts[1]
+
+    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
+    try:
+        r = aioredis.from_url(redis_url)
+        if action == "auth_approve":
+            payload = {"player": player, "status": "approved"}
+            await r.publish("limyworld:auth_confirmations", json.dumps(payload))
+            await callback.message.edit_text(
+                f"✅ **Вход подтвержден** для игрока `{player}`.",
+                reply_markup=None
+            )
+        elif action == "auth_deny":
+            payload = {"player": player, "status": "denied"}
+            await r.publish("limyworld:auth_confirmations", json.dumps(payload))
+            await callback.message.edit_text(
+                f"❌ **Вход отклонен** для игрока `{player}`.",
+                reply_markup=None
+            )
+        await r.close()
+    except Exception as e:
+        logging.error(f"Error publishing callback confirmation: {e}")
+        await callback.answer("Ошибка при обработке запроса. Попробуйте еще раз.", show_alert=True)
+    await callback.answer()
+
+
 async def redis_listener():
     redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
     try:
@@ -242,9 +272,37 @@ async def redis_listener():
                 try:
                     data = json.loads(message["data"])
                     telegram_id = data.get("telegram_id")
-                    text = data.get("text")
-                    if telegram_id and text and bot:
-                        await bot.send_message(chat_id=telegram_id, text=text, parse_mode="Markdown")
+                    
+                    if not telegram_id or not bot:
+                        continue
+                        
+                    msg_type = data.get("type")
+                    if msg_type == "2fa_request":
+                        player = data.get("player")
+                        ip = data.get("ip")
+                        code = data.get("code")
+                        last_ip = data.get("last_ip")
+                        
+                        text = (
+                            f"⚡️ **Попытка входа в аккаунт!**\n\n"
+                            f"👤 Никнейм: `{player}`\n"
+                            f"🌐 IP-адрес: `{ip}`\n"
+                        )
+                        if last_ip and last_ip != ip:
+                            text += f"⚠️ **Внимание:** Этот IP отличается от вашего последнего входа (`{last_ip}`)!\n"
+                        text += f"\n🔑 Код для ручного входа: `{code}`\n\nВы хотите подтвердить этот вход?"
+                        
+                        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                            [
+                                InlineKeyboardButton(text="✅ Подтвердить", callback_data=f"auth_approve:{player}"),
+                                InlineKeyboardButton(text="❌ Отклонить", callback_data=f"auth_deny:{player}")
+                            ]
+                        ])
+                        await bot.send_message(chat_id=telegram_id, text=text, reply_markup=keyboard, parse_mode="Markdown")
+                    else:
+                        text = data.get("text")
+                        if text:
+                            await bot.send_message(chat_id=telegram_id, text=text, parse_mode="Markdown")
                 except Exception as e:
                     logging.error(f"Error processing redis message: {e}")
     except Exception as e:

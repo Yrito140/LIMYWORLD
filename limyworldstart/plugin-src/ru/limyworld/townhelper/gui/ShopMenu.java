@@ -13,15 +13,16 @@ import java.util.Arrays;
 
 /**
  * Combined shop/crates/keys/privileges/donate menu.
+ * Redesigned to 54 slots (6 rows), dark style.
  */
 public class ShopMenu implements GuiPage {
 
-    private static final int SLOT_SHOP       = 10;
-    private static final int SLOT_CRATES     = 12;
-    private static final int SLOT_KEYS       = 14;
-    private static final int SLOT_PRIVILEGES = 16;
-    private static final int SLOT_DONATE     = 22;
-    private static final int SLOT_BACK       = 49;
+    private static final int SLOT_SHOP       = 20;
+    private static final int SLOT_CRATES     = 21;
+    private static final int SLOT_KEYS       = 22;
+    private static final int SLOT_PRIVILEGES = 23;
+    private static final int SLOT_DONATE     = 24;
+    private static final int SLOT_BACK       = 45; // Bottom left corner
 
     private final LimyTownHelper plugin;
     private final Messages messages;
@@ -43,8 +44,18 @@ public class ShopMenu implements GuiPage {
     @Override
     public void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 54, title);
-        ItemStack filler = item(Material.PURPLE_STAINED_GLASS_PANE, " ", null);
-        for (int i = 0; i < 54; i++) inv.setItem(i, filler);
+
+        ItemStack border = item(Material.BLACK_STAINED_GLASS_PANE, " ", null);
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 54; i++) {
+            int row = i / 9;
+            int col = i % 9;
+            if (row == 0 || row == 5 || col == 0 || col == 8) {
+                inv.setItem(i, border);
+            } else {
+                inv.setItem(i, filler);
+            }
+        }
 
         inv.setItem(SLOT_SHOP, item(Material.CHEST,
                 messages.get("shop.shop"), messages.get("shop.shop-lore")));
@@ -56,6 +67,7 @@ public class ShopMenu implements GuiPage {
                 messages.get("shop.privileges"), messages.get("shop.privileges-lore")));
         inv.setItem(SLOT_DONATE, item(Material.EMERALD,
                 messages.get("shop.donate"), messages.get("shop.donate-lore")));
+
         inv.setItem(SLOT_BACK, item(Material.ARROW,
                 messages.get("shop.back"), messages.get("shop.back-lore")));
 
@@ -83,7 +95,6 @@ public class ShopMenu implements GuiPage {
                 mainMenu.open(player);
                 break;
             default:
-                player.sendMessage("§8[§bLIMYWORLD§8] " + messages.get("messages.coming-soon"));
                 break;
         }
     }
