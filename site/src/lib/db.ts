@@ -86,6 +86,10 @@ export async function query(text: string, params?: any[]): Promise<{ rows: any[]
     console.error('PostgreSQL query error, attempting SQLite failover...', error);
     useSqlite = true;
     initialized = false;
+    // Reset the cached init promise, otherwise initDb() would just await the
+    // already-resolved PostgreSQL init and return without ever setting up the
+    // SQLite/memory fallback, causing an infinite failover loop.
+    initPromise = null;
     await initDb();
     return query(text, params);
   }

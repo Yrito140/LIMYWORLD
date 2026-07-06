@@ -13,7 +13,11 @@ export async function POST(req: NextRequest) {
     }
 
     const response = await handleCheckout(req, user);
-    if (newTokens && response.status === 200) {
+    // Always attach rotated tokens when a refresh happened, regardless of the
+    // business-logic status (e.g. 400 "insufficient balance"). Otherwise a user
+    // whose access token expired mid-request would be silently logged out on
+    // the next request because their old cookies point at an expired session.
+    if (newTokens) {
       setTokenCookies(response, newTokens.accessToken, newTokens.refreshToken);
     }
     return response;
@@ -33,10 +37,22 @@ async function handleCheckout(req: NextRequest, user: any) {
   }
 
   // 1. Calculate total cost based on server-side prices and validate server-side products
+  const MAX_QUANTITY = 1000;
   let totalPrice = 0;
   for (const item of items) {
     if (!item || !item.product || typeof item.product.id !== 'string') {
       return NextResponse.json({ error: 'Неверные данные товара.' }, { status: 400 });
+    }
+    // Never trust client-supplied quantity: it must be a positive, safe integer
+    // within a sane range. Otherwise negative/NaN/huge values could invert the
+    // balance deduction or break item delivery.
+    if (
+      typeof item.quantity !== 'number' ||
+      !Number.isInteger(item.quantity) ||
+      item.quantity < 1 ||
+      item.quantity > MAX_QUANTITY
+    ) {
+      return NextResponse.json({ error: 'Неверное количество товара.' }, { status: 400 });
     }
     const serverProduct = products.find(p => p.id === item.product.id);
     if (!serverProduct) {

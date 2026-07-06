@@ -1,5 +1,6 @@
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import argon2 from 'argon2';
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 
 export function hashToken(token: string): string {
@@ -55,7 +56,6 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   try {
     // If the hash starts with $2a$ or $2b$, it's BCrypt (LimboAuth hashed it in-game)
     if (hash.startsWith('$2a$') || hash.startsWith('$2b$')) {
-      const bcrypt = require('bcryptjs'); // we can dynamic import or require
       return await bcrypt.compare(password, hash);
     }
     // Otherwise verify with Argon2

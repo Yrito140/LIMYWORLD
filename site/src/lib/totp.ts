@@ -49,7 +49,14 @@ export function verifyTotp(secret: string, code: string, window = 1): boolean {
 
 const ALGORITHM = 'aes-256-cbc';
 const getEncryptionKey = () => {
-  const secret = process.env.JWT_ACCESS_SECRET || 'fallback-secure-encryption-key-2026';
+  // Never fall back to a hard-coded key: a predictable key would let anyone
+  // with source access decrypt every stored TOTP secret.
+  const secret = process.env.TOTP_ENCRYPTION_SECRET || process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
+    throw new Error(
+      'FATAL: TOTP_ENCRYPTION_SECRET (or JWT_ACCESS_SECRET) must be set to encrypt/decrypt TOTP secrets.'
+    );
+  }
   return crypto.createHash('sha256').update(secret).digest();
 };
 

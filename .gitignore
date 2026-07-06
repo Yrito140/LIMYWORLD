@@ -40,6 +40,10 @@ target/
 build/
 .gradle/
 
+# Compiled Java plugin output & generated world data
+limyworldstart/plugin-src/bin/
+limyworldstart/*.dat
+
 logs/
 *.log
 
