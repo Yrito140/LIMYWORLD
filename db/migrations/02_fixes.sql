@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 -- 5) Partial index on active, non-expired bans ---------------------------
 CREATE INDEX IF NOT EXISTS idx_bans_active_not_expired
     ON bans (user_id)
-    WHERE is_active = TRUE AND (expires_at IS NULL OR expires_at > NOW());
+    WHERE is_active = TRUE;
 
 -- Record this migration version ------------------------------------------
 INSERT INTO schema_migrations (version) VALUES (2)

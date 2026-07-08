@@ -113,7 +113,7 @@ public class RedisSubscriber {
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         try {
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-                            plugin.getLogger().info("Executed delivery command: " + command);
+                            // plugin.getLogger().info("Executed delivery command: " + command);
                         } catch (Exception e) {
                             plugin.getLogger().log(Level.WARNING, "Failed to execute delivery command: " + command, e);
                         }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserOrRefresh, setTokenCookies } from '@/lib/auth';
 import { query } from '@/lib/db';
+import { decrypt } from '@/lib/totp';
 
 export async function GET(req: NextRequest) {
   const { user, newTokens } = await getAuthenticatedUserOrRefresh(req);
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   try {
     // Fetch stats and account detail from users table
     const userRes = await query(
-      `SELECT nickname, email, uuid, balance, rank, state, playtime, reg_date, login_date, kills, deaths, role, telegram_id
+      `SELECT nickname, email, uuid, balance, rank, state, playtime, reg_date, login_date, kills, deaths, role, telegram_id, totp_token
        FROM users WHERE id = $1`,
       [user.userId]
     );
@@ -23,12 +24,13 @@ export async function GET(req: NextRequest) {
     const userData = userRes.rows[0];
 
     // Standard calculations
-    const kills = userData.kills;
-    const deaths = userData.deaths;
+    const kills = userData.kills || 0;
+    const deaths = userData.deaths || 0;
     const kd = deaths > 0 ? (kills / deaths).toFixed(2) : kills.toFixed(2);
 
     // Format playtime (stored in seconds) to human readable hours
-    const hoursPlayed = Math.floor(userData.playtime / 3600);
+    const playtime = userData.playtime || 0;
+    const hoursPlayed = Math.floor(playtime / 3600);
     const playtimeFormatted = `${hoursPlayed} ${hoursPlayed === 1 ? 'час' : hoursPlayed > 1 && hoursPlayed < 5 ? 'часа' : 'часов'}`;
 
     // Get registration date and last login as formatted strings
@@ -50,7 +52,7 @@ export async function GET(req: NextRequest) {
         nickname: userData.nickname,
         avatar: `https://mc-heads.net/avatar/${userData.nickname}/128`,
         uuid: userData.uuid || 'Не указан',
-        balance: parseFloat(userData.balance),
+        balance: userData.balance !== null && userData.balance !== undefined ? parseFloat(userData.balance) : 0.0,
         rank: userData.rank,
         state: userData.state || 'Нет государства',
         playtime: playtimeFormatted,
@@ -63,6 +65,7 @@ export async function GET(req: NextRequest) {
         purchases,
         role: userData.role,
         telegramId: userData.telegram_id,
+        hasTotp: Boolean(userData.totp_token && !decrypt(userData.totp_token)?.startsWith('pending:')),
       }
     });
 

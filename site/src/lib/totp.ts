@@ -4,6 +4,27 @@ import crypto from 'crypto';
  * TOTP verification (RFC 6238)
  * Time-based, SHA-1, 6 digits, 30s window.
  */
+const usedCodes = new Map<string, number>();
+
+function isCodeUsed(secret: string, code: string, counter: number): boolean {
+  const key = `${crypto.createHash('sha256').update(secret).digest('hex')}:${counter}:${code}`;
+  const now = Date.now();
+  
+  // Clean up old entries
+  for (const [k, exp] of usedCodes.entries()) {
+    if (now > exp) {
+      usedCodes.delete(k);
+    }
+  }
+
+  if (usedCodes.has(key)) {
+    return true;
+  }
+  
+  usedCodes.set(key, now + 180000); // 3 minutes expiration
+  return false;
+}
+
 export function verifyTotp(secret: string, code: string, window = 1): boolean {
   if (!/^\d{6}$/.test(code)) return false;
 
@@ -23,6 +44,7 @@ export function verifyTotp(secret: string, code: string, window = 1): boolean {
     }
   }
   
+  if (bytes.length === 0) return false;
   const keyBuffer = Buffer.from(bytes);
   const now = Math.floor(Date.now() / 1000);
   
@@ -39,7 +61,11 @@ export function verifyTotp(secret: string, code: string, window = 1): boolean {
                  (hmac[offset + 2] & 0xff) << 8 |
                  (hmac[offset + 3] & 0xff)) % 1000000;
 
-    if (otp.toString().padStart(6, '0') === code) {
+    const otpStr = otp.toString().padStart(6, '0');
+    if (crypto.timingSafeEqual(Buffer.from(otpStr), Buffer.from(code))) {
+      if (isCodeUsed(secret, code, counter)) {
+        return false;
+      }
       return true;
     }
   }
@@ -62,9 +88,9 @@ export function encrypt(text: string): string {
   return iv.toString('hex') + ':' + encrypted;
 }
 
-export function decrypt(text: string): string {
-  if (!text) return '';
-  if (!text.includes(':')) return text; // fallback for unencrypted tokens
+export function decrypt(text: string): string | null {
+  if (!text) return null;
+  if (!text.includes(':')) return null; // Reject unencrypted tokens
   try {
     const [ivHex, encryptedHex] = text.split(':');
     const iv = Buffer.from(ivHex, 'hex');
@@ -74,6 +100,7 @@ export function decrypt(text: string): string {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (e) {
-    return text;
+    console.error('[MFA] Decryption failed:', e);
+    return null;
   }
 }

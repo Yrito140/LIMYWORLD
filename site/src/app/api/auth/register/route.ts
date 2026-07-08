@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limiter';
@@ -83,16 +83,12 @@ export async function POST(req: NextRequest) {
     }
 
     const userCheck = await query(
-      'SELECT id, LOWER(nickname) as nickname, LOWER(email) as email FROM users WHERE LOWER(nickname) = LOWER($1) OR LOWER(email) = LOWER($2)',
+      'SELECT id FROM users WHERE LOWER(nickname) = LOWER($1) OR LOWER(email) = LOWER($2)',
       [nickname, normalizedEmail]
     );
 
     if (userCheck.rowCount > 0) {
-      const match = userCheck.rows[0];
-      if (match.nickname === nickname.toLowerCase()) {
-        return NextResponse.json({ error: 'Никнейм уже зарегистрирован.' }, { status: 400 });
-      }
-      return NextResponse.json({ error: 'Email уже зарегистрирован.' }, { status: 400 });
+      return NextResponse.json({ error: 'Никнейм или Email уже зарегистрированы.' }, { status: 400 });
     }
 
     const hashed = await hashPassword(password);
@@ -163,24 +159,50 @@ export async function POST(req: NextRequest) {
       `,
     };
 
-    if (SMTP_USER && SMTP_PASS) {
-      await transporter.sendMail(mailOptions);
+    const isSmtpConfigured =
+      SMTP_USER &&
+      SMTP_PASS &&
+      SMTP_USER !== 'your-email@gmail.com' &&
+      SMTP_PASS !== 'your-app-password';
+
+    if (isSmtpConfigured) {
+      try {
+        await transporter.sendMail(mailOptions);
+      } catch (mailError) {
+        console.error('[register] SMTP delivery failed, rolling back registration:', mailError);
+        // Rollback inserted data
+        await query('DELETE FROM email_verifications WHERE user_id = $1', [userId]);
+        await query('DELETE FROM security_logs WHERE user_id = $1', [userId]);
+        await query('DELETE FROM users WHERE id = $1', [userId]);
+        return NextResponse.json(
+          { error: 'Не удалось отправить письмо для подтверждения. Пожалуйста, попробуйте позже.' },
+          { status: 500 }
+        );
+      }
       return NextResponse.json({
         success: true,
         message: 'Письмо для подтверждения регистрации отправлено на ваш email.',
       });
     }
 
-    console.warn(
-      '[register] SMTP is not configured. Verification email for new user (id=%d, nickname=%s) was NOT sent. Configure SMTP_HOST/SMTP_USER/SMTP_PASS to enable delivery.',
+     console.warn(
+      '[register] SMTP is not configured. Verification email for new user (id=%d, nickname=%s) was NOT sent. Verification URL: %s',
       userId,
-      nickname
+      nickname,
+      verificationUrl
     );
     return NextResponse.json({
       success: true,
       message: 'Регистрация прошла успешно. Письмо для подтверждения будет отправлено после настройки почтового сервера.',
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (
+      error.code === '23505' ||
+      error.code === 'SQLITE_CONSTRAINT' ||
+      (error.message && error.message.includes('UNIQUE constraint failed'))
+    ) {
+      return NextResponse.json({ error: 'Никнейм или Email уже зарегистрированы.' }, { status: 400 });
+    }
     console.error('Registration API error:', error);
     return NextResponse.json({ error: 'Произошла внутренняя ошибка сервера.' }, { status: 500 });
   }

@@ -30,26 +30,31 @@ async function getLimboAuthDb(): Promise<any> {
 }
 
 export async function findLimboAuthUser(nickname: string): Promise<LimboAuthUser | null> {
-  const db = await getLimboAuthDb();
-  return new Promise((resolve) => {
-    const sql = `
-      SELECT LOWER(NICKNAME) AS nickname, HASH AS hash, UUID AS uuid,
-             REGDATE AS regdate, PREMIUMUUID AS premiumuuid
-      FROM "AUTH" WHERE LOWER(NICKNAME) = LOWER(?) LIMIT 1
-    `;
-    db.get(sql, [nickname], (err: any, row: any) => {
-      if (err) {
-        console.error('[LimboAuth] lookup error:', err);
-        return resolve(null);
-      }
-      if (!row) return resolve(null);
-      resolve({
-        nickname: row.nickname,
-        passwordHash: row.hash,
-        uuid: row.uuid || null,
-        regDate: row.regdate || null,
-        premiumUuid: row.premiumuuid || null,
+  try {
+    const db = await getLimboAuthDb();
+    return new Promise((resolve) => {
+      const sql = `
+        SELECT LOWER(NICKNAME) AS nickname, HASH AS hash, UUID AS uuid,
+               REGDATE AS regdate, PREMIUMUUID AS premiumuuid
+        FROM "AUTH" WHERE LOWER(NICKNAME) = LOWER(?) LIMIT 1
+      `;
+      db.get(sql, [nickname], (err: any, row: any) => {
+        if (err) {
+          console.error('[LimboAuth] lookup error:', err);
+          return resolve(null);
+        }
+        if (!row) return resolve(null);
+        resolve({
+          nickname: row.nickname,
+          passwordHash: row.hash,
+          uuid: row.uuid || null,
+          regDate: row.regdate || null,
+          premiumUuid: row.premiumuuid || null,
+        });
       });
     });
-  });
+  } catch (error) {
+    console.error('[LimboAuth] Failed to search user:', error);
+    return null;
+  }
 }

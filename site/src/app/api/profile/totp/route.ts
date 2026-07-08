@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserOrRefresh, setTokenCookies, verifyPassword } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { rateLimit } from '@/lib/rate-limiter';
@@ -64,6 +64,7 @@ async function handlePost(user: any) {
 
     const secret = generateBase32Secret();
     const otpauthUri = `otpauth://totp/LIMYWORLD:${encodeURIComponent(user.nickname)}?secret=${secret}&issuer=LIMYWORLD&digits=6&period=30`;
+    const qrCodeUrl = `https://chart.googleapis.com/chart?chs=200x200&chld=M|0&cht=qr&chl=${encodeURIComponent(otpauthUri)}`;
 
     await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(`pending:${secret}`), user.userId]);
 
@@ -71,6 +72,7 @@ async function handlePost(user: any) {
       success: true,
       secret,
       otpauthUri,
+      qrCodeUrl,
       message: 'Отсканируйте QR-код или введите ключ в приложение аутентификации.',
     });
   } catch (error) {
@@ -120,7 +122,15 @@ async function handlePut(req: NextRequest, user: any) {
       return NextResponse.json({ error: 'Неверный код. Попробуйте снова.' }, { status: 400 });
     }
 
-    await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(secret), user.userId]);
+    // Generate 8 hex backup codes of length 8
+    const backupCodes: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      backupCodes.push(crypto.randomBytes(4).toString('hex'));
+    }
+
+    // Store in JSON object: { secret: string, backups: string[] }
+    const payload = JSON.stringify({ secret, backups: backupCodes });
+    await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(payload), user.userId]);
 
     await query(
       `INSERT INTO security_logs (user_id, action, ip_address, user_agent)
@@ -128,7 +138,11 @@ async function handlePut(req: NextRequest, user: any) {
       [user.userId, '2fa_enabled', getClientIp(req), req.headers.get('user-agent')]
     );
 
-    return NextResponse.json({ success: true, message: '2FA успешно активирована!' });
+    return NextResponse.json({
+      success: true,
+      message: '2FA успешно активирована!',
+      backups: backupCodes,
+    });
   } catch (error) {
     console.error('TOTP verify error:', error);
     return NextResponse.json({ error: 'Внутренняя ошибка сервера.' }, { status: 500 });
@@ -150,9 +164,9 @@ export async function DELETE(req: NextRequest) {
 
 async function handleDelete(req: NextRequest, user: any) {
   try {
-    const { password } = await req.json();
-    if (!password || typeof password !== 'string') {
-      return NextResponse.json({ error: 'Введите пароль для подтверждения.' }, { status: 400 });
+    const { password, code } = await req.json();
+    if (!password || typeof password !== 'string' || !code || typeof code !== 'string') {
+      return NextResponse.json({ error: 'Введите пароль и код 2FA для подтверждения.' }, { status: 400 });
     }
 
     const userRes = await query('SELECT password_hash, totp_token FROM users WHERE id = $1', [user.userId]);
@@ -160,14 +174,28 @@ async function handleDelete(req: NextRequest, user: any) {
       return NextResponse.json({ error: 'Пользователь не найден.' }, { status: 404 });
     }
 
-    const totpToken = userRes.rows[0].totp_token ? decrypt(userRes.rows[0].totp_token) : null;
-    if (!totpToken || totpToken.startsWith('pending:')) {
+    const totpTokenStr = userRes.rows[0].totp_token ? decrypt(userRes.rows[0].totp_token) : null;
+    if (!totpTokenStr || totpTokenStr.startsWith('pending:')) {
       return NextResponse.json({ error: '2FA не активирована.' }, { status: 400 });
     }
 
     const matches = await verifyPassword(password, userRes.rows[0].password_hash);
     if (!matches) {
       return NextResponse.json({ error: 'Неверный пароль.' }, { status: 401 });
+    }
+
+    // Verify TOTP code before disabling
+    let secret = totpTokenStr;
+    let backups: string[] = [];
+    try {
+      const parsed = JSON.parse(totpTokenStr);
+      secret = parsed.secret;
+      backups = parsed.backups || [];
+    } catch {}
+
+    const isBackupUsed = backups.includes(code.toLowerCase());
+    if (!verifyTotp(secret, code) && !isBackupUsed) {
+      return NextResponse.json({ error: 'Неверный код 2FA.' }, { status: 400 });
     }
 
     await query('UPDATE users SET totp_token = NULL WHERE id = $1', [user.userId]);

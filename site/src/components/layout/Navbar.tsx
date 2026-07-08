@@ -44,22 +44,26 @@ export default function Navbar() {
 
     checkAuth();
 
-    // Fetch details on mount if missing
-    if (!localStorage.getItem('user')) {
-      fetch('/api/profile')
-        .then(res => {
-          if (res.ok) return res.json();
-          throw new Error();
-        })
-        .then(data => {
-          if (data?.success && data?.profile?.nickname) {
-            const userData = { nickname: data.profile.nickname };
-            setUser(userData);
-            localStorage.setItem('user', JSON.stringify(userData));
-          }
-        })
-        .catch(() => {});
-    }
+    // Always fetch details on mount to sync and verify cookie session
+    fetch('/api/profile')
+      .then(res => {
+        if (res.ok) return res.json();
+        throw new Error();
+      })
+      .then(data => {
+        if (data?.success && data?.profile?.nickname) {
+          const userData = { nickname: data.profile.nickname };
+          setUser(userData);
+          localStorage.setItem('user', JSON.stringify(userData));
+        } else {
+          setUser(null);
+          localStorage.removeItem('user');
+        }
+      })
+      .catch(() => {
+        setUser(null);
+        localStorage.removeItem('user');
+      });
 
     window.addEventListener('storage', checkAuth);
     window.addEventListener('auth_change', checkAuth);

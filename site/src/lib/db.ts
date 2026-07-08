@@ -14,6 +14,21 @@ let initPromise: Promise<void> | null = null;
 
 const memoryDb: Map<string, any[]> = new Map();
 
+function resolveMigrationPath(migrationFile: string): string {
+  const candidates = [
+    path.resolve(process.cwd(), `../db/migrations/${migrationFile}`),
+    path.resolve(process.cwd(), `./db/migrations/${migrationFile}`),
+    path.resolve(process.cwd(), `./site/../db/migrations/${migrationFile}`),
+    path.resolve(process.cwd(), `./site/db/migrations/${migrationFile}`),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) {
+      return c;
+    }
+  }
+  return candidates[0]; // fallback
+}
+
 try {
   pgPool = new Pool({
     connectionString,
@@ -50,7 +65,9 @@ export async function query(text: string, params?: any[]): Promise<{ rows: any[]
       sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+seconds'/gi, "datetime('now', '+$1 seconds')");
       sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP/gi, "datetime('now')");
 
-      const isSelect = sqliteText.trim().toLowerCase().startsWith('select');
+      const isSelect =
+        sqliteText.trim().toLowerCase().startsWith('select') ||
+        sqliteText.toLowerCase().includes('returning');
 
       if (isSelect) {
         sqliteDb.all(sqliteText, paramList, (err: any, rows: any[]) => {
@@ -83,11 +100,21 @@ export async function query(text: string, params?: any[]): Promise<{ rows: any[]
     if (useSqlite) {
       throw error;
     }
-    console.error('PostgreSQL query error, attempting SQLite failover...', error);
-    useSqlite = true;
-    initialized = false;
-    await initDb();
-    return query(text, params);
+    const isConnectionError =
+      !error ||
+      error.code === 'ECONNREFUSED' ||
+      error.code === 'ENOTFOUND' ||
+      error.code === 'ETIMEDOUT' ||
+      (typeof error.code === 'string' && (error.code.startsWith('08') || error.code.startsWith('57P')));
+
+    if (isConnectionError) {
+      console.error('PostgreSQL connection error, attempting SQLite failover...', error);
+      useSqlite = true;
+      initialized = false;
+      await initDb();
+      return query(text, params);
+    }
+    throw error;
   }
 }
 
@@ -157,7 +184,7 @@ async function initDb() {
           continue;
         }
 
-        const migrationPath = path.resolve(process.cwd(), `../db/migrations/${migrationFile}`);
+        const migrationPath = resolveMigrationPath(migrationFile);
         if (!fs.existsSync(migrationPath)) {
           continue;
         }
@@ -181,7 +208,7 @@ async function initDb() {
       console.log('[SQLite] Found physical AUTH table. Upgrading database structure to view-based...');
       await sqliteRun('ALTER TABLE "AUTH" RENAME TO "AUTH_OLD"');
 
-      const migrationPath = path.resolve(process.cwd(), '../db/migrations/01_init_sqlite.sql');
+      const migrationPath = resolveMigrationPath('01_init_sqlite.sql');
       if (!fs.existsSync(migrationPath)) {
         throw new Error('SQLite base migration file is missing.');
       }
@@ -224,7 +251,7 @@ async function initDb() {
           }
         }
 
-        const migrationPath = path.resolve(process.cwd(), `../db/migrations/${migrationFile}`);
+        const migrationPath = resolveMigrationPath(migrationFile);
         if (!fs.existsSync(migrationPath)) {
           continue;
         }
@@ -333,26 +360,34 @@ function queryMemory(text: string, params?: any[]): { rows: any[]; rowCount: num
 
   if (normalized.includes('select') && normalized.includes('users')) {
     const users = memoryDb.get('users') || [];
-    if (normalized.includes('nickname =') || normalized.includes('email =')) {
-      const val = params && params[0] ? params[0].toLowerCase() : '';
-      const matched = users.filter((u) => u.nickname.toLowerCase() === val || u.email.toLowerCase() === val);
-      return { rows: matched, rowCount: matched.length };
+    const whereIdx = normalized.indexOf('where');
+    if (whereIdx !== -1) {
+      const whereClause = normalized.substring(whereIdx);
+      if (whereClause.includes('nickname') || whereClause.includes('email')) {
+        const val = params && params[0] ? String(params[0]).toLowerCase() : '';
+        const matched = users.filter((u) => u.nickname.toLowerCase() === val || u.email.toLowerCase() === val);
+        return { rows: matched, rowCount: matched.length };
+      }
+      if (whereClause.includes('id =')) {
+        const val = params && params[0] ? Number(params[0]) : 0;
+        const matched = users.filter((u) => u.id === val);
+        return { rows: matched, rowCount: matched.length };
+      }
     }
     return { rows: users, rowCount: users.length };
   }
 
   if (normalized.includes('insert into users')) {
     const users = memoryDb.get('users') || [];
-    const nickname = params ? params[0] : 'User';
-    const email = params ? params[1] : '';
-    const password_hash = params ? params[2] : '';
-    const reg_date = params ? params[3] : Date.now();
-    const newUser = {
+    const match = text.match(/insert\s+into\s+users\s*\(([^)]+)\)/i);
+    const columns = match ? match[1].split(',').map(c => c.trim().toLowerCase()) : [];
+    
+    const newUser: any = {
       id: users.length + 1,
-      nickname,
-      email,
-      password_hash,
-      reg_date,
+      nickname: 'User',
+      email: '',
+      password_hash: '',
+      reg_date: Date.now(),
       balance: 100.0,
       rank: 'player',
       state: 'Lobby',
@@ -362,6 +397,20 @@ function queryMemory(text: string, params?: any[]): { rows: any[]; rowCount: num
       role: 'USER',
       email_verified: 1,
     };
+
+    if (params) {
+      columns.forEach((col, idx) => {
+        if (col === 'nickname') newUser.nickname = params[idx];
+        else if (col === 'email') newUser.email = params[idx];
+        else if (col === 'password_hash') newUser.password_hash = params[idx];
+        else if (col === 'reg_date') newUser.reg_date = params[idx];
+        else if (col === 'uuid') newUser.uuid = params[idx];
+        else if (col === 'role') newUser.role = params[idx];
+        else if (col === 'balance') newUser.balance = params[idx];
+        else if (col === 'email_verified') newUser.email_verified = params[idx] ? 1 : 0;
+      });
+    }
+
     users.push(newUser);
     memoryDb.set('users', users);
     return { rows: [{ id: newUser.id }], rowCount: 1 };

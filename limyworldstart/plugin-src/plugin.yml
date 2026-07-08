@@ -1,9 +1,8 @@
-name: LimyTownHelper
+name: limyworld
 version: 1.0
 main: ru.limyworld.townhelper.LimyTownHelper
 api-version: 1.20
-depend: [Towny]
-softdepend: [LuckPerms, Vault]
+softdepend: [Towny, LuckPerms, Vault]
 commands:
   tmenu:
     description: Open Towny GUI Menu
@@ -58,4 +57,3 @@ commands:
   glow:
     description: Переключить эффект свечения персонажа
     permission: limyworld.glow
-

@@ -9,9 +9,9 @@ import { query } from './db';
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from './ip';
 
-// Refuse to start without strong, distinct JWT secrets. Falling back to a
-// hard-coded "fallback" secret is a Critical vulnerability because anyone
-// with source access can mint valid tokens for any user.
+let ACCESS_SECRET: string | null = null;
+let REFRESH_SECRET: string | null = null;
+
 function requireSecret(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -20,19 +20,24 @@ function requireSecret(name: string): string {
   return value;
 }
 
-const ACCESS_SECRET: string = requireSecret('JWT_ACCESS_SECRET');
-const REFRESH_SECRET: string = requireSecret('JWT_REFRESH_SECRET');
+function getSecrets() {
+  if (!ACCESS_SECRET || !REFRESH_SECRET) {
+    ACCESS_SECRET = requireSecret('JWT_ACCESS_SECRET');
+    REFRESH_SECRET = requireSecret('JWT_REFRESH_SECRET');
 
-if (ACCESS_SECRET === REFRESH_SECRET) {
-  throw new Error(
-    'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different values.'
-  );
-}
+    if (ACCESS_SECRET === REFRESH_SECRET) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different values.'
+      );
+    }
 
-if (ACCESS_SECRET.length < 32 || REFRESH_SECRET.length < 32) {
-  throw new Error(
-    'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must each be at least 32 characters long.'
-  );
+    if (ACCESS_SECRET.length < 32 || REFRESH_SECRET.length < 32) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must each be at least 32 characters long.'
+      );
+    }
+  }
+  return { accessSecret: ACCESS_SECRET, refreshSecret: REFRESH_SECRET };
 }
 
 export interface UserPayload {
@@ -67,18 +72,21 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export function generateAccessToken(user: UserPayload): string {
-  return jwt.sign(user, ACCESS_SECRET, { expiresIn: '15m' });
+  const { accessSecret } = getSecrets();
+  return jwt.sign(user, accessSecret, { expiresIn: '15m' });
 }
 
 export function generateRefreshToken(user: UserPayload): string {
-  return jwt.sign(user, REFRESH_SECRET, { expiresIn: '7d' });
+  const { refreshSecret } = getSecrets();
+  return jwt.sign(user, refreshSecret, { expiresIn: '7d' });
 }
 
 type AccessPayload = JwtPayload & { userId?: number; nickname?: string; role?: string };
 
 export function verifyAccessToken(token: string): UserPayload | null {
   try {
-    const payload = jwt.verify(token, ACCESS_SECRET) as AccessPayload;
+    const { accessSecret } = getSecrets();
+    const payload = jwt.verify(token, accessSecret) as AccessPayload;
     if (typeof payload.userId !== 'number' || typeof payload.nickname !== 'string' || typeof payload.role !== 'string') {
       return null;
     }
@@ -90,7 +98,8 @@ export function verifyAccessToken(token: string): UserPayload | null {
 
 export function verifyRefreshToken(token: string): UserPayload | null {
   try {
-    const payload = jwt.verify(token, REFRESH_SECRET) as AccessPayload;
+    const { refreshSecret } = getSecrets();
+    const payload = jwt.verify(token, refreshSecret) as AccessPayload;
     if (typeof payload.userId !== 'number' || typeof payload.nickname !== 'string' || typeof payload.role !== 'string') {
       return null;
     }
@@ -132,6 +141,11 @@ export async function validateSessionAndRotate(
   ip: string,
   userAgent: string
 ): Promise<RotationResult | null> {
+  // Clean up expired sessions in background
+  query('DELETE FROM user_sessions WHERE expires_at < $1', [new Date()]).catch((err) => {
+    console.error('[Session Cleanup Error]', err);
+  });
+
   const payload = verifyRefreshToken(refreshToken);
   if (!payload) return null;
 
@@ -168,7 +182,7 @@ export async function validateSessionAndRotate(
 }
 
 export function setTokenCookies(response: NextResponse, accessToken: string, refreshToken: string) {
-  const isSecure = process.env.USE_SECURE_COOKIES === 'true';
+  const isSecure = process.env.USE_SECURE_COOKIES === 'true' || process.env.NODE_ENV === 'production';
   
   // Access Token: HttpOnly, SameSite Strict, 15m
   response.cookies.set('access_token', accessToken, {

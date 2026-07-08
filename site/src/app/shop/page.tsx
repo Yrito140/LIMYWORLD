@@ -54,9 +54,15 @@ export default function ShopPage() {
         if (data?.success && data?.profile?.nickname) {
           setNickname(data.profile.nickname);
           localStorage.setItem('user', JSON.stringify({ nickname: data.profile.nickname }));
+        } else {
+          setNickname('');
+          localStorage.removeItem('user');
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setNickname('');
+        localStorage.removeItem('user');
+      });
   }, []);
 
   const handleAdd = (product: typeof products[number]) => {

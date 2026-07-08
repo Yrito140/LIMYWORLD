@@ -33,7 +33,7 @@ async function handleCheckout(req: NextRequest, user: any) {
   }
 
   // 1. Calculate total cost based on server-side prices and validate server-side products
-  let totalPrice = 0;
+  let totalPriceCents = 0;
   for (const item of items) {
     if (!item || !item.product || typeof item.product.id !== 'string') {
       return NextResponse.json({ error: 'Неверные данные товара.' }, { status: 400 });
@@ -42,8 +42,9 @@ async function handleCheckout(req: NextRequest, user: any) {
     if (!serverProduct) {
       return NextResponse.json({ error: `Товар не найден.` }, { status: 400 });
     }
-    totalPrice += serverProduct.price * item.quantity;
+    totalPriceCents += Math.round(serverProduct.price * 100) * item.quantity;
   }
+  const totalPrice = totalPriceCents / 100;
 
   // 2 & 3. Deduct balance from user atomically. This prevents race conditions.
   const updateRes = await query(
@@ -56,6 +57,7 @@ async function handleCheckout(req: NextRequest, user: any) {
 
   // Generate commands for the minecraft server
   const commands: string[] = [];
+  const nicknameRegex = /^[A-Za-z0-9_]{3,16}$/;
 
   for (const item of items) {
     const serverProduct = products.find(p => p.id === item.product.id)!;
@@ -64,6 +66,15 @@ async function handleCheckout(req: NextRequest, user: any) {
     const targetNickname = item.nickname && typeof item.nickname === 'string' && item.nickname.trim().length > 0
       ? item.nickname.trim()
       : user.nickname;
+
+    if (!nicknameRegex.test(targetNickname)) {
+      // Refund balance before returning error
+      await query(
+        'UPDATE users SET balance = balance + $1 WHERE id = $2',
+        [totalPrice, user.userId]
+      );
+      return NextResponse.json({ error: 'Неверный формат никнейма получателя.' }, { status: 400 });
+    }
 
     if (serverProduct.category === 'privilege') {
       commands.push(`lp user ${targetNickname} parent set ${serverProduct.id}`);
@@ -83,8 +94,18 @@ async function handleCheckout(req: NextRequest, user: any) {
     commands: commands
   };
 
-  // Publish to the Redis channel
-  await redis.publish('limyworld:deliveries', JSON.stringify(payload));
+  try {
+    // Publish to the Redis channel
+    await redis.publish('limyworld:deliveries', JSON.stringify(payload));
+  } catch (redisError) {
+    console.error('[Checkout Error] Redis delivery failed, rolling back balance:', redisError);
+    // Refund the user's balance
+    await query(
+      'UPDATE users SET balance = balance + $1 WHERE id = $2',
+      [totalPrice, user.userId]
+    );
+    return NextResponse.json({ error: 'Ошибка доставки товара. Баланс восстановлен. Пожалуйста, попробуйте позже.' }, { status: 500 });
+  }
 
   // Log transaction
   await query(

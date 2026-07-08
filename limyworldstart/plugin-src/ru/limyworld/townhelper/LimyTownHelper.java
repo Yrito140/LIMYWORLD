@@ -78,13 +78,13 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
     private ConfirmationMenu confirmationMenu;
 
     // Auth state — concurrent because async chat events may touch it.
-    private final Set<UUID> unauthenticated = Collections.newSetFromMap(new ConcurrentHashMap<>());
-    private final Set<UUID> pendingTwoFactor = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    final Set<UUID> unauthenticated = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    final Set<UUID> pendingTwoFactor = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     // Session tracking for playtime / kill / death counters.
-    private final Map<UUID, Long> joinTimes = new ConcurrentHashMap<>();
-    private final Map<UUID, Integer> playerKills = new ConcurrentHashMap<>();
-    private final Map<UUID, Integer> playerDeaths = new ConcurrentHashMap<>();
+    final Map<UUID, Long> joinTimes = new ConcurrentHashMap<>();
+    final Map<UUID, Integer> playerKills = new ConcurrentHashMap<>();
+    final Map<UUID, Integer> playerDeaths = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -341,7 +341,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
             });
         }
 
-        Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(chatInput, this);
 
@@ -433,172 +433,11 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     // --- Auth blockers ---
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        event.setJoinMessage(null);
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-
-        try {
-            player.getWorld().setGameRule(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS, false);
-            player.getWorld().setGameRule(org.bukkit.GameRule.LOG_ADMIN_COMMANDS, false);
-        } catch (Exception ignored) {}
-
-        if (dbManager.isPlayerBanned(uuid)) {
-            player.kickPlayer("§cВаш аккаунт заблокирован на этом сервере!");
-            event.setJoinMessage(null);
-            return;
-        }
-
-        joinTimes.put(uuid, System.currentTimeMillis());
-        playerKills.put(uuid, 0);
-        playerDeaths.put(uuid, 0);
-
-        DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
-        if (stats == null) {
-            // FIX: insert the row if missing (previously savePlayerData ran UPDATE on 0 rows)
-            dbManager.insertPlayerIfAbsent(player);
-            stats = dbManager.loadPlayerData(player);
-        }
-
-        boolean isStaff = false;
-        if (player.hasPermission("limyworld.staff") || player.isOp()) {
-            isStaff = true;
-        } else if (luckPerms != null) {
-            User user = luckPerms.getUserManager().getUser(uuid);
-            if (user != null) {
-                String grp = user.getPrimaryGroup().toLowerCase();
-                if (grp.equals("helper") || grp.equals("moder") || grp.equals("gladmin") || grp.equals("owner")) {
-                    isStaff = true;
-                }
-            }
-        }
-
-        boolean force2fa = false;
-        if (isStaff && stats != null && stats.telegramId != null) {
-            String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
-            String lastIp = stats.loginIp;
-            if (lastIp != null && !playerIp.equals(lastIp)) {
-                force2fa = true;
-                getLogger().warning("Strict 2FA enforced for staff member " + player.getName() + " due to IP change (Current: " + playerIp + ", Last: " + lastIp + ")");
-            }
-        }
-
-        if (stats != null && (stats.twoFactorEnabled || force2fa) && stats.telegramId != null) {
-            unauthenticated.add(uuid);
-            pendingTwoFactor.add(uuid);
-            
-            String code = dbManager.createOtp(player.getName(), "login");
-            if (code != null) {
-                String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
-                com.google.gson.JsonObject json = new com.google.gson.JsonObject();
-                json.addProperty("type", "2fa_request");
-                json.addProperty("player", player.getName());
-                json.addProperty("telegram_id", stats.telegramId);
-                json.addProperty("ip", playerIp);
-                json.addProperty("code", code);
-                json.addProperty("last_ip", stats.loginIp != null ? stats.loginIp : "");
-                redisPublisher.publishMessage("limyworld:bot_messages", json.toString());
-            }
-            
-            player.sendMessage("§e[Безопасность] §fВам отправлен запрос подтверждения в Telegram. Подтвердите его в боте или введите: §a/2fa <код>");
-            return;
-        }
-
-        // Since they passed LimboAuth on Velocity, they are authenticated.
-        // We only apply loaded stats (Vault/LuckPerms) if necessary.
-        if (stats != null) {
-            applyLoadedStats(player, stats);
-        }
-    }
-
-    @EventHandler
-    public void onPlayerQuit(PlayerQuitEvent event) {
-        event.setQuitMessage(null);
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        if (!unauthenticated.contains(uuid)) {
-            syncPlayerDataToDb(player);
-        }
-        unauthenticated.remove(uuid);
-        joinTimes.remove(uuid);
-        playerKills.remove(uuid);
-        playerDeaths.remove(uuid);
-    }
-
-    @EventHandler
-    public void onPlayerMove(PlayerMoveEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            if (event.getFrom().getX() != event.getTo().getX()
-                    || event.getFrom().getY() != event.getTo().getY()
-                    || event.getFrom().getZ() != event.getTo().getZ()
-                    || event.getFrom().getYaw() != event.getTo().getYaw()
-                    || event.getFrom().getPitch() != event.getTo().getPitch()) {
-                event.setTo(event.getFrom());
-            }
-        }
-    }
-
-    @EventHandler
-    public void onPlayerChat(AsyncPlayerChatEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-            event.getPlayer().sendMessage("§cВы должны авторизоваться, чтобы писать в чат!");
-        }
-    }
-
-    @EventHandler
-    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            String message = event.getMessage().toLowerCase();
-            // FIX: add /2fa to whitelist so 2FA users can complete authentication
-            if (!message.startsWith("/login") && !message.startsWith("/register")
-                    && !message.startsWith("/l ") && !message.equals("/l")
-                    && !message.startsWith("/reg") && !message.startsWith("/2fa")) {
-                event.setCancelled(true);
-                event.getPlayer().sendMessage("§cВы должны авторизоваться, чтобы использовать команды!");
-            }
-        }
-    }
-
-    @EventHandler
-    public void onInventoryOpen(InventoryOpenEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onPlayerDropItem(PlayerDropItemEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onPlayerInteract(PlayerInteractEvent event) {
-        if (unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onPlayerDeath(PlayerDeathEvent event) {
-        event.setDeathMessage(null);
-        Player victim = event.getEntity();
-        UUID victimUuid = victim.getUniqueId();
-
-        playerDeaths.merge(victimUuid, 1, Integer::sum);
-
-        Player killer = victim.getKiller();
-        if (killer != null) {
-            playerKills.merge(killer.getUniqueId(), 1, Integer::sum);
-        }
-    }
+    // Event handlers moved to PlayerListener.java
 
     // --- Data sync ---
 
-    private void syncPlayerDataToDb(Player player) {
+    void syncPlayerDataToDb(Player player) {
         UUID uuid = player.getUniqueId();
 
         long joinTime = joinTimes.getOrDefault(uuid, System.currentTimeMillis());
@@ -620,11 +459,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
             Resident resident = TownyAPI.getInstance().getResident(player);
             if (resident != null && resident.hasTown()) {
                 Town town = resident.getTown();
-                if (town.hasNation()) {
-                    stateName = town.getNation().getName();
-                } else {
-                    stateName = town.getName();
-                }
+                stateName = town.getName();
             }
         } catch (Exception ignored) {
             // Towny may be absent on some sub-servers; ignore.
@@ -645,7 +480,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         dbManager.savePlayerData(player, balance, rank, stateName, newPlaytime, newKills, newDeaths);
     }
 
-    private void applyLoadedStats(Player player, DatabaseManager.PlayerStats stats) {
+    void applyLoadedStats(Player player, DatabaseManager.PlayerStats stats) {
         if (economy != null) {
             double currentVault = economy.getBalance(player);
             double diff = stats.balance - currentVault;
