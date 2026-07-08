@@ -230,16 +230,11 @@ public class ProfileMenu implements GuiPage {
                     });
                 });
             } else {
-                byte[] secretBytes = new byte[20];
-                new SecureRandom().nextBytes(secretBytes);
-                String secret = Base64.getEncoder().withoutPadding().encodeToString(secretBytes)
-                        .substring(0, 16).toUpperCase();
-                dbm.updateTotpToken(player.getName(), secret);
                 Bukkit.getScheduler().runTask(plugin, () -> {
-                    player.sendMessage("§a" + messages.get("profile.2fa-enabled"));
-                    player.sendMessage("§eВаш секретный ключ 2FA: §f§l" + secret);
-                    player.sendMessage("§7Добавьте его в Google Authenticator или аналогичное приложение.");
-                    open(player); // Refresh menu
+                    String webUrl = plugin.getConfig().getString("website-url", "https://limyworld.ru");
+                    player.sendMessage("§eДля настройки Google 2FA, пожалуйста, перейдите в личный кабинет на сайте:");
+                    player.sendMessage("§b" + webUrl + "/profile");
+                    player.closeInventory();
                 });
             }
         });

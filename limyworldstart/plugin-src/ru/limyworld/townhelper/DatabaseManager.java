@@ -268,7 +268,7 @@ public class DatabaseManager {
         } else {
             query = "INSERT INTO users (nickname, uuid, password_hash, balance, rank, state, playtime, kills, deaths) "
                   + "VALUES (?, ?, '', 0.0, 'player', '', 0, 0, 0) "
-                  + "ON CONFLICT (LOWER(nickname)) DO NOTHING";
+                  + "ON CONFLICT (nickname) DO NOTHING";
         }
 
         try (Connection conn = getConnection();

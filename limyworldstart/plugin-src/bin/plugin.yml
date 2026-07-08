@@ -1,4 +1,4 @@
-name: LimyTownHelper
+name: limyworld
 version: 1.0
 main: ru.limyworld.townhelper.LimyTownHelper
 api-version: 1.20
@@ -17,4 +17,3 @@ commands:
   menu:
     description: Open main server menu
     aliases: [m, mainmenu]
-

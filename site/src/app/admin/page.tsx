@@ -24,7 +24,7 @@ interface SecurityLog {
   nickname: string;
   action: string;
   ip_address: string;
-  details: string;
+  details: string | object;
   created_at: string;
 }
 
@@ -33,7 +33,7 @@ interface AuditLog {
   moderator: string;
   target: string;
   action: string;
-  details: string;
+  details: string | object;
   created_at: string;
 }
 
@@ -223,6 +223,16 @@ export default function AdminPage() {
     }
   };
 
+  const renderDetails = (details: any) => {
+    if (!details) return 'N/A';
+    try {
+      const parsed = typeof details === 'string' ? JSON.parse(details) : details;
+      return JSON.stringify(parsed, null, 2);
+    } catch (e) {
+      return String(details);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#050505]">
@@ -393,8 +403,14 @@ export default function AdminPage() {
                       </div>
                       <p className="text-sm font-semibold text-cyan-400 mt-1">{log.action}</p>
                       <div className="text-[10px] text-zinc-500 font-mono mt-1">
-                        IP: {log.ip_address} | Details: {log.details}
+                        IP: {log.ip_address}
                       </div>
+                      <details className="text-[10px] text-zinc-500 font-mono mt-1">
+                        <summary className="cursor-pointer">Details</summary>
+                        <pre className="mt-1 p-2 bg-black/30 rounded text-white text-xs whitespace-pre-wrap break-all">
+                          <code>{renderDetails(log.details)}</code>
+                        </pre>
+                      </details>
                     </div>
                   ))}
                 </div>
@@ -416,7 +432,12 @@ export default function AdminPage() {
                       <p className="text-sm font-semibold text-white mt-1">
                         Действие: <span className="text-cyan-400">{log.action}</span> над <span className="text-emerald-400">{log.target || 'N/A'}</span>
                       </p>
-                      <p className="text-[10px] text-zinc-500 font-mono mt-1">Details: {log.details}</p>
+                      <details className="text-[10px] text-zinc-500 font-mono mt-1">
+                        <summary className="cursor-pointer">Details</summary>
+                        <pre className="mt-1 p-2 bg-black/30 rounded text-white text-xs whitespace-pre-wrap break-all">
+                          <code>{renderDetails(log.details)}</code>
+                        </pre>
+                      </details>
                     </div>
                   ))}
                 </div>

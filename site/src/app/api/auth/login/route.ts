@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import {
   verifyPassword,
@@ -12,7 +12,7 @@ import { getClientIp } from '@/lib/ip';
 import { findLimboAuthUser } from '@/lib/limboauth';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { verifyTotp, decrypt } from '@/lib/totp';
+import { verifyTotp, decrypt, encrypt } from '@/lib/totp';
 import { redis } from '@/lib/redis';
 
 const MAX_IDENTIFIER_LENGTH = 255;
@@ -35,6 +35,14 @@ async function check2fa(
   const user = res.rows[0];
 
   const decryptedToken = user.totp_token ? decrypt(user.totp_token) : null;
+  if (user.totp_token && !decryptedToken) {
+    return {
+      required: true,
+      valid: false,
+      error: 'Ошибка проверки 2FA. Пожалуйста, обратитесь в поддержку.',
+    };
+  }
+
   const hasTotp = Boolean(decryptedToken && !decryptedToken.startsWith('pending:'));
   const hasTelegram = (user.two_factor_enabled === 1 || user.two_factor_enabled === true) && !!user.telegram_id;
 
@@ -98,7 +106,7 @@ async function check2fa(
     return { required: true, valid: false, method: 'totp' };
   }
 
-  if (hasTelegram) {
+  if (hasTelegram && chosenMethod === 'telegram') {
     const hashedInput = crypto.createHash('sha256').update(code).digest('hex');
     const otpRes = await query(
       `SELECT id FROM telegram_otp_codes WHERE user_id = $1 AND code = $2 AND action = 'login' AND expires_at > $3`,
@@ -110,8 +118,29 @@ async function check2fa(
     }
   }
 
-  if (hasTotp && decryptedToken && verifyTotp(decryptedToken, code)) {
-    return { required: true, valid: true };
+  if (hasTotp && decryptedToken && chosenMethod === 'totp') {
+    let secret = decryptedToken;
+    let backups: string[] = [];
+    try {
+      if (decryptedToken.startsWith('{')) {
+        const parsed = JSON.parse(decryptedToken);
+        secret = parsed.secret;
+        backups = parsed.backups || [];
+      }
+    } catch {}
+
+    const isBackup = backups.includes(code.toLowerCase());
+    if (isBackup) {
+      // Remove used backup code from array
+      const updatedBackups = backups.filter(c => c !== code.toLowerCase());
+      const updatedPayload = JSON.stringify({ secret, backups: updatedBackups });
+      await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(updatedPayload), userId]);
+      return { required: true, valid: true };
+    }
+
+    if (verifyTotp(secret, code)) {
+      return { required: true, valid: true };
+    }
   }
 
   return { required: true, valid: false, method: chosenMethod };
@@ -181,7 +210,7 @@ export async function POST(req: NextRequest) {
     const identLimit = await rateLimit(`login_user:${identifierLower}`, 5, 900);
     if (!identLimit.success) {
       return NextResponse.json(
-        { error: 'Слишком много попыток входа для этого аккаунта. Пожалуйста, подождите 15 минут.' },
+        { error: 'Слишком много попыток входа. Пожалуйста, подождите 15 минут.' },
         { status: 429 }
       );
     }
