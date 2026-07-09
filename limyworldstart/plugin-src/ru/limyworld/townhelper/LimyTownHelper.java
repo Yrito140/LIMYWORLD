@@ -361,15 +361,15 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        // FIX: Use async tasks for DB sync during shutdown to avoid blocking main thread
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!unauthenticated.contains(player.getUniqueId())) {
-                final Player p = player;
-                Bukkit.getScheduler().runTaskAsynchronously(this, () -> syncPlayerDataToDb(p));
+                try {
+                    syncPlayerDataToDb(player);
+                } catch (Exception e) {
+                    getLogger().severe("Failed to sync player data on disable for: " + player.getName() + " - " + e.getMessage());
+                }
             }
         }
-        // Brief wait for async tasks to complete
-        try { Thread.sleep(500); } catch (InterruptedException ignored) {}
         if (dbManager != null) dbManager.close();
         if (redisPublisher != null) redisPublisher.close();
         if (redisSubscriber != null) redisSubscriber.close();

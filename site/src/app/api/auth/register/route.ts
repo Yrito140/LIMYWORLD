@@ -185,12 +185,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
-     console.warn(
-      '[register] SMTP is not configured. Verification email for new user (id=%d, nickname=%s) was NOT sent. Verification URL: %s',
-      userId,
-      nickname,
-      verificationUrl
-    );
+     if (process.env.NODE_ENV !== 'production') {
+       console.warn(
+        '[register] SMTP is not configured. Verification email for new user (id=%d, nickname=%s) was NOT sent. Verification URL: %s',
+        userId,
+        nickname,
+        verificationUrl
+      );
+     }
     return NextResponse.json({
       success: true,
       message: 'Регистрация прошла успешно. Письмо для подтверждения будет отправлено после настройки почтового сервера.',

@@ -71,10 +71,28 @@ async function handlePost(req: NextRequest, user: any) {
         ? 'id, nickname, email, uuid, balance, rank, state, role, email_verified, reg_date'
         : 'id, nickname, uuid, balance, rank, state, role, email_verified, reg_date';
 
+      let page = parseInt(body?.page, 10);
+      let pageSize = parseInt(body?.pageSize, 10);
+      if (isNaN(page) || page < 1) page = 1;
+      if (isNaN(pageSize) || pageSize < 1 || pageSize > 100) pageSize = 20;
+
+      const offset = (page - 1) * pageSize;
+
+      // Count total players
+      const countRes = await query('SELECT COUNT(*) as count FROM users');
+      const totalCount = parseInt(countRes.rows[0].count, 10) || 0;
+
       const res = await query(
-        `SELECT ${selectColumns} FROM users ORDER BY id ASC`
+        `SELECT ${selectColumns} FROM users ORDER BY id ASC LIMIT $1 OFFSET $2`,
+        [pageSize, offset]
       );
-      return NextResponse.json({ success: true, players: res.rows });
+      return NextResponse.json({
+        success: true,
+        players: res.rows,
+        totalCount,
+        page,
+        pageSize
+      });
 
     } else if (action === 'get_states') {
       // Group players by state

@@ -95,12 +95,12 @@ async function handlePut(req: NextRequest, user: any) {
     const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     await query(
-      `INSERT INTO email_verifications (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [user.userId, tokenHash, tokenExpires]
+      `INSERT INTO email_verifications (user_id, token_hash, expires_at, pending_email)
+       VALUES ($1, $2, $3, $4)`,
+      [user.userId, tokenHash, tokenExpires, normalizedEmail]
     );
 
-    const verificationToken = `${normalizedEmail}:${rawToken}`;
+    const verificationToken = rawToken;
     const verificationUrl = `${WEBSITE_URL}/api/auth/verify?token=${verificationToken}`;
 
     const transporter = nodemailer.createTransport({

@@ -20,6 +20,54 @@ function requireSecret(name: string): string {
   return value;
 }
 
+function isStrongSecret(secret: string): boolean {
+  if (!secret) return false;
+  const lower = secret.toLowerCase();
+  const blacklist = [
+    'change_me',
+    'changeme',
+    'replace_with_long_random_string',
+    'replace_with_strong_password',
+    'fallback-secure-encryption-key-2026',
+    'dev-only-insecure-key-change-me-in-prod',
+  ];
+  for (const item of blacklist) {
+    if (lower.includes(item.toLowerCase())) {
+      return false;
+    }
+  }
+  const isHex = /^[0-9a-fA-F]+$/.test(secret);
+  if (isHex && secret.length < 64) {
+    return false;
+  }
+  if (secret.length < 32) {
+    return false;
+  }
+  const uniqueChars = new Set(secret).size;
+  if (uniqueChars < 8) {
+    return false;
+  }
+  return true;
+}
+
+// Enforce strong BACKUP_CODES_PEPPER at startup
+const STARTUP_PEPPER = process.env.BACKUP_CODES_PEPPER;
+if (!STARTUP_PEPPER) {
+  throw new Error('FATAL: BACKUP_CODES_PEPPER must be set in the environment.');
+}
+if (!isStrongSecret(STARTUP_PEPPER)) {
+  throw new Error('FATAL: BACKUP_CODES_PEPPER must be cryptographically strong and not use weak/default values.');
+}
+
+// Enforce strong TOTP_ENCRYPTION_KEY at startup
+const STARTUP_TOTP_KEY = process.env.TOTP_ENCRYPTION_KEY;
+if (!STARTUP_TOTP_KEY) {
+  throw new Error('FATAL: TOTP_ENCRYPTION_KEY must be set in the environment.');
+}
+if (!isStrongSecret(STARTUP_TOTP_KEY)) {
+  throw new Error('FATAL: TOTP_ENCRYPTION_KEY must be cryptographically strong and not use weak/default values.');
+}
+
 function getSecrets() {
   if (!ACCESS_SECRET || !REFRESH_SECRET) {
     ACCESS_SECRET = requireSecret('JWT_ACCESS_SECRET');
@@ -31,9 +79,9 @@ function getSecrets() {
       );
     }
 
-    if (ACCESS_SECRET.length < 32 || REFRESH_SECRET.length < 32) {
+    if (!isStrongSecret(ACCESS_SECRET) || !isStrongSecret(REFRESH_SECRET)) {
       throw new Error(
-        'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must each be at least 32 characters long.'
+        'FATAL: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be cryptographically strong (e.g. generated via crypto.randomBytes(32).toString("hex")) and not use weak/default values.'
       );
     }
   }

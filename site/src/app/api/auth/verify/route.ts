@@ -25,20 +25,11 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    let rawToken = token;
-    let pendingEmail: string | null = null;
-
-    const colonIndex = token.indexOf(':');
-    if (colonIndex !== -1) {
-      pendingEmail = token.substring(0, colonIndex);
-      rawToken = token.substring(colonIndex + 1);
-    }
-
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
     // Find verification token
     const verificationRes = await query(
-      `SELECT v.id, v.user_id, v.expires_at, u.nickname
+      `SELECT v.id, v.user_id, v.expires_at, v.pending_email, u.nickname
        FROM email_verifications v
        JOIN users u ON v.user_id = u.id
        WHERE v.token_hash = $1`,
@@ -58,11 +49,12 @@ export async function GET(req: NextRequest) {
     }
 
     // Update user status
-    if (pendingEmail) {
+    if (verification.pending_email) {
+      const emailLower = verification.pending_email.toLowerCase();
       // Check uniqueness of the new email again before updating
       const existing = await query(
         'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
-        [pendingEmail.toLowerCase(), verification.user_id]
+        [emailLower, verification.user_id]
       );
       if (existing.rowCount > 0) {
         await query('DELETE FROM email_verifications WHERE id = $1', [verification.id]);
@@ -71,7 +63,7 @@ export async function GET(req: NextRequest) {
 
       await query(
         'UPDATE users SET email = $1, email_verified = TRUE WHERE id = $2',
-        [pendingEmail.toLowerCase(), verification.user_id]
+        [emailLower, verification.user_id]
       );
     } else {
       await query(
@@ -92,7 +84,7 @@ export async function GET(req: NextRequest) {
         'email_verified',
         ip,
         req.headers.get('user-agent'),
-        JSON.stringify({ nickname: verification.nickname, newEmail: pendingEmail || undefined })
+        JSON.stringify({ nickname: verification.nickname, newEmail: verification.pending_email || undefined })
       ]
     );
 

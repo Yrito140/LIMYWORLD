@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import asyncio
 import sqlite3
@@ -40,13 +40,36 @@ async def init_db():
 # Helper to run SQLite operations in a separate thread to keep it async-safe
 def _run_sqlite_query(query, params=(), fetch_one=False, execute_only=False):
     import re
+    
+    # Validate that params is a tuple or list to prevent injection through params
+    if not isinstance(params, (tuple, list)):
+        params = tuple(params) if hasattr(params, '__iter__') else (params,)
+    
     # Convert PostgreSQL placeholders ($1, $2, ...) to SQLite (?)
-    query = re.sub(r'\$\d+', '?', query)
+    # Only replace numbered parameters, not strings
+    query = re.sub(r'\$(\d+)', r'?', query)
 
-    # Translate intervals and timestamps
-    query = re.sub(r"CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+minutes'", r"datetime('now', '+\1 minutes')", query, flags=re.IGNORECASE)
-    query = re.sub(r"CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+seconds'", r"datetime('now', '+\1 seconds')", query, flags=re.IGNORECASE)
-    query = re.sub(r"CURRENT_TIMESTAMP", r"datetime('now')", query, flags=re.IGNORECASE)
+    # Translate intervals and timestamps - only match specific safe patterns
+    # Validate that interval value is purely numeric before substitution
+    def safe_interval_replace(match):
+        interval_type = match.group(2).lower()
+        value = match.group(1)
+        # Ensure the value is purely numeric (digits only)
+        if not value.isdigit():
+            raise ValueError(f"Invalid interval value: {value}")
+        if interval_type == 'minutes':
+            return f"datetime('now', '+{value} minutes')"
+        elif interval_type == 'seconds':
+            return f"datetime('now', '+{value} seconds')"
+        return match.group(0)
+    
+    query = re.sub(
+        r"CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+(minutes|seconds)'",
+        safe_interval_replace,
+        query,
+        flags=re.IGNORECASE
+    )
+    query = re.sub(r'\bCURRENT_TIMESTAMP\b', r"datetime('now')", query, flags=re.IGNORECASE)
 
     conn = sqlite3.connect(LIMBOAUTH_DB_PATH)
     conn.row_factory = sqlite3.Row

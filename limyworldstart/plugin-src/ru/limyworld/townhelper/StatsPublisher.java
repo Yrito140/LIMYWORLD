@@ -1,12 +1,15 @@
 package ru.limyworld.townhelper;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Periodically snapshots the set of currently online players and pushes the
- * JSON representation to Redis. Runs on the Bukkit async scheduler.
+ * Periodically snapshots online players and pushes JSON to Redis.
+ * Snapshot is taken on the main thread (Bukkit API is not thread-safe);
+ * Redis publish runs async.
  */
 public class StatsPublisher implements Runnable {
 
@@ -19,28 +22,34 @@ public class StatsPublisher implements Runnable {
     }
 
     /**
-     * Schedules this publisher on the async task timer.
-     *
      * @param intervalTicks delay and period in Bukkit ticks (20 ticks = 1 second)
      */
     public void schedule(long intervalTicks) {
-        Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this, intervalTicks, intervalTicks);
+        Bukkit.getScheduler().runTaskTimer(plugin, this, intervalTicks, intervalTicks);
     }
 
     @Override
     public void run() {
         try {
-            String json = buildOnlineStatsJson();
-            redisPublisher.publishStats(json);
+            final String json = buildOnlineStatsJson();
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                try {
+                    redisPublisher.publishStats(json);
+                } catch (Exception e) {
+                    plugin.getLogger().log(java.util.logging.Level.WARNING,
+                            "Failed to publish online stats: " + e.getMessage(), e);
+                }
+            });
         } catch (Exception e) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING, "Failed to publish online stats: " + e.getMessage(), e);
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Failed to build online stats: " + e.getMessage(), e);
         }
     }
 
     private String buildOnlineStatsJson() {
-        com.google.gson.JsonObject obj = new com.google.gson.JsonObject();
+        JsonObject obj = new JsonObject();
         obj.addProperty("online", Bukkit.getOnlinePlayers().size());
-        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        JsonArray array = new JsonArray();
         for (Player p : Bukkit.getOnlinePlayers()) {
             array.add(p.getName());
         }

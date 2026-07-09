@@ -127,57 +127,62 @@ public class DailyRewardsMenu implements GuiPage {
         int dayClicked = slot - 18; // Slots 19-25 map to Day 1-7
         if (dayClicked < 1 || dayClicked > 7) return;
 
-        DatabaseManager db = plugin.getDbManager();
-        int streak = db.getDailyStreak(player.getName());
-        long lastClaim = db.getLastRewardClaim(player.getName());
-        long now = System.currentTimeMillis();
-        long elapsed = now - lastClaim;
+        // Perform database queries asynchronously to avoid blocking the main server thread
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            DatabaseManager db = plugin.getDbManager();
+            int streak = db.getDailyStreak(player.getName());
+            long lastClaim = db.getLastRewardClaim(player.getName());
+            long now = System.currentTimeMillis();
+            long elapsed = now - lastClaim;
 
-        boolean claimable = false;
-        int nextDay = 1;
+            boolean claimable = false;
+            int nextDay = 1;
 
-        if (lastClaim == 0) {
-            claimable = true;
-            nextDay = 1;
-        } else if (elapsed >= 48 * 3600 * 1000L) {
-            claimable = true;
-            nextDay = 1;
-        } else if (elapsed >= 24 * 3600 * 1000L) {
-            claimable = true;
-            nextDay = streak + 1;
-            if (nextDay > 7) nextDay = 1;
-        } else {
-            claimable = false;
-            nextDay = streak + 1;
-            if (nextDay > 7) nextDay = 1;
-        }
+            if (lastClaim == 0) {
+                claimable = true;
+                nextDay = 1;
+            } else if (elapsed >= 48 * 3600 * 1000L) {
+                claimable = true;
+                nextDay = 1;
+            } else if (elapsed >= 24 * 3600 * 1000L) {
+                claimable = true;
+                nextDay = streak + 1;
+                if (nextDay > 7) nextDay = 1;
+            } else {
+                claimable = false;
+                nextDay = streak + 1;
+                if (nextDay > 7) nextDay = 1;
+            }
 
-        if (dayClicked != nextDay) {
-            player.sendMessage("§cВы не можете получить награду за этот день!");
-            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
-            return;
-        }
+            if (dayClicked != nextDay) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    player.sendMessage("§cВы не можете получить награду за этот день!");
+                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+                });
+                return;
+            }
 
-        if (!claimable) {
-            long msLeft = (24 * 3600 * 1000L) - elapsed;
-            player.sendMessage("§cСледующая награда будет доступна через " + formatTime(msLeft));
-            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
-            return;
-        }
+            if (!claimable) {
+                long msLeft = (24 * 3600 * 1000L) - elapsed;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    player.sendMessage("§cСледующая награда будет доступна через " + formatTime(msLeft));
+                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+                });
+                return;
+            }
 
-        // Give reward
-        giveReward(player, dayClicked);
+            int newStreak = (elapsed >= 48 * 3600 * 1000L || lastClaim == 0) ? 1 : (streak + 1);
+            if (newStreak > 7) newStreak = 1;
+            db.updateDailyReward(player.getName(), newStreak, now);
 
-        // Update database
-        int newStreak = (elapsed >= 48 * 3600 * 1000L || lastClaim == 0) ? 1 : (streak + 1);
-        if (newStreak > 7) newStreak = 1;
-        db.updateDailyReward(player.getName(), newStreak, now);
-
-        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-        player.sendMessage("§a[Награды] §fВы успешно забрали награду за §6День " + dayClicked + "§f!");
-
-        // Refresh UI
-        open(player);
+            // Give rewards and update user interface on main thread
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                giveReward(player, dayClicked);
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+                player.sendMessage("§a[Награды] §fВы успешно забрали награду за §6День " + dayClicked + "§f!");
+                open(player);
+            });
+        });
     }
 
     private void giveReward(Player player, int day) {

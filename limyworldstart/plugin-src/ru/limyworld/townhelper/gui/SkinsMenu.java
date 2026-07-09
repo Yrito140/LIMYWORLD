@@ -89,6 +89,10 @@ public class SkinsMenu implements GuiPage {
         switch (slot) {
             case 20:
                 chatInput.awaitInput(player, "§e[Skins] Введите никнейм скина, который вы хотите установить:", nickname -> {
+                    if (nickname == null || !nickname.matches("^[a-zA-Z0-9_]{3,16}$")) {
+                        player.sendMessage("§cОшибка: Некорректный формат никнейма! Никнейм должен состоять из 3-16 буквенно-цифровых символов или подчеркивания.");
+                        return;
+                    }
                     player.performCommand("skin " + nickname);
                 });
                 break;

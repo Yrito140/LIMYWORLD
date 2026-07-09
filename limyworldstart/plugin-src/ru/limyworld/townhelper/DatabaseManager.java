@@ -35,10 +35,12 @@ public class DatabaseManager {
         public final String sqlitePath;
         public final int sqliteMaxPoolSize;
         public final long sqliteConnectionTimeoutMs;
+        public final boolean failClosed;
 
         public Config(String jdbcUrl, String username, String password, String driver,
                       int maxPoolSize, long connectionTimeoutMs, long idleTimeoutMs, long maxLifetimeMs,
-                      String sqlitePath, int sqliteMaxPoolSize, long sqliteConnectionTimeoutMs) {
+                      String sqlitePath, int sqliteMaxPoolSize, long sqliteConnectionTimeoutMs,
+                      boolean failClosed) {
             this.jdbcUrl = jdbcUrl;
             this.username = username;
             this.password = password;
@@ -50,6 +52,7 @@ public class DatabaseManager {
             this.sqlitePath = sqlitePath;
             this.sqliteMaxPoolSize = sqliteMaxPoolSize;
             this.sqliteConnectionTimeoutMs = sqliteConnectionTimeoutMs;
+            this.failClosed = failClosed;
         }
     }
 
@@ -57,6 +60,7 @@ public class DatabaseManager {
     private HikariDataSource dataSource;
     private RedisPublisher redisPublisher;
     private static final Gson GSON = new Gson();
+    private boolean adminLogsTableCreated = false;
 
     public DatabaseManager(Config config) {
         this(config, null);
@@ -83,10 +87,16 @@ public class DatabaseManager {
                 System.out.println("[LimyTownHelper] Successfully connected to primary database.");
             }
         } catch (Exception e) {
-            System.err.println("[LimyTownHelper] Primary database connection failed, falling back to SQLite: " + e.getMessage());
+            System.err.println("[LimyTownHelper] Primary database connection failed: " + e.getMessage());
             if (this.dataSource != null) {
                 this.dataSource.close();
+                this.dataSource = null;
             }
+            if (config.failClosed) {
+                System.err.println("[LimyTownHelper] fail-closed=true — SQLite fallback disabled. Plugin will not start.");
+                return;
+            }
+            System.err.println("[LimyTownHelper] Falling back to SQLite (fail-closed=false).");
             initSqliteFallback();
         }
     }
@@ -233,23 +243,54 @@ public class DatabaseManager {
         return null;
     }
 
-    public void savePlayerData(Player player, double balance, String rank, String state, long playtime, int kills, int deaths) {
-        String query = "UPDATE users SET balance = ?, rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
+    /**
+     * Persists play session stats. When {@code writeBalance} is false, site donate balance
+     * is left untouched and game balance is written to {@code gameBalanceColumn} if present.
+     */
+    public void savePlayerData(Player player, double balance, String rank, String state,
+                               long playtime, int kills, int deaths,
+                               boolean writeBalance, String gameBalanceColumn) {
+        String query;
+        if (writeBalance) {
+            query = "UPDATE users SET balance = ?, rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
+        } else if (gameBalanceColumn != null && !gameBalanceColumn.isEmpty()) {
+            // game_balance is separate from website donate balance
+            query = "UPDATE users SET " + sanitizeColumn(gameBalanceColumn) + " = ?, rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
+        } else {
+            query = "UPDATE users SET rank = ?, state = ?, playtime = ?, kills = ?, deaths = ?, uuid = ? WHERE LOWER(nickname) = LOWER(?)";
+        }
+
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(query)) {
-            ps.setDouble(1, balance);
-            ps.setString(2, rank);
-            ps.setString(3, state);
-            ps.setLong(4, playtime);
-            ps.setInt(5, kills);
-            ps.setInt(6, deaths);
-            ps.setString(7, player.getUniqueId().toString());
-            ps.setString(8, player.getName());
+            int i = 1;
+            if (writeBalance || (gameBalanceColumn != null && !gameBalanceColumn.isEmpty())) {
+                ps.setDouble(i++, balance);
+            }
+            ps.setString(i++, rank);
+            ps.setString(i++, state);
+            ps.setLong(i++, playtime);
+            ps.setInt(i++, kills);
+            ps.setInt(i++, deaths);
+            ps.setString(i++, player.getUniqueId().toString());
+            ps.setString(i, player.getName());
             ps.executeUpdate();
             invalidateCache(player.getName());
         } catch (SQLException e) {
+            // Column may be missing before migration 06 — retry without game_balance.
+            if (!writeBalance && gameBalanceColumn != null) {
+                savePlayerData(player, balance, rank, state, playtime, kills, deaths, false, null);
+                return;
+            }
             e.printStackTrace();
         }
+    }
+
+    /** Only allow simple identifier column names to avoid SQL injection via config. */
+    private static String sanitizeColumn(String name) {
+        if (name == null || !name.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
+            throw new IllegalArgumentException("Invalid column name: " + name);
+        }
+        return name;
     }
 
     public void insertPlayerIfAbsent(Player player) {
@@ -286,7 +327,8 @@ public class DatabaseManager {
      * Stores the bcrypt/argon2 hash for a player. Used by /register.
      */
     public void storePasswordHash(Player player, String hash, long regDateMs, String registrationIp) {
-        String query = "UPDATE users SET password_hash = ?, reg_date = ?, registration_ip = ?, email_verified = TRUE WHERE LOWER(nickname) = LOWER(?)";
+        // Do NOT set email_verified — in-game registration must not bypass website email verification.
+        String query = "UPDATE users SET password_hash = ?, reg_date = ?, registration_ip = ? WHERE LOWER(nickname) = LOWER(?)";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(query)) {
             ps.setString(1, hash);
@@ -443,10 +485,13 @@ public class DatabaseManager {
      * Generates and stores a 2FA OTP for a player.
      * @return the generated 6-digit code
      */
+    /**
+     * Creates a 2FA OTP. Stores SHA-256 hash in DB; returns plaintext code for delivery only.
+     */
     public String createOtp(String nickname, String action) {
         String queryUserId = "SELECT id FROM users WHERE LOWER(nickname) = LOWER(?)";
         String insertOtp = "INSERT INTO telegram_otp_codes (user_id, code, action, expires_at) VALUES (?, ?, ?, ?)";
-        
+
         try (Connection conn = getConnection();
              PreparedStatement psId = conn.prepareStatement(queryUserId)) {
             psId.setString(1, nickname);
@@ -454,9 +499,10 @@ public class DatabaseManager {
                 if (rs.next()) {
                     int userId = rs.getInt("id");
                     String code = String.format("%06d", new java.security.SecureRandom().nextInt(1000000));
+                    String codeHash = sha256Hex(code);
                     try (PreparedStatement psInsert = conn.prepareStatement(insertOtp)) {
                         psInsert.setInt(1, userId);
-                        psInsert.setString(2, code);
+                        psInsert.setString(2, codeHash);
                         psInsert.setString(3, action);
                         psInsert.setTimestamp(4, new java.sql.Timestamp(System.currentTimeMillis() + 5 * 60 * 1000));
                         psInsert.executeUpdate();
@@ -471,21 +517,25 @@ public class DatabaseManager {
     }
 
     /**
-     * Validates a 2FA OTP for a player.
+     * Validates a 2FA OTP. Accepts SHA-256 stored hashes; also accepts legacy plaintext rows
+     * for one migration window.
      */
     public boolean validateOtp(String nickname, String code, String action) {
-        String query = "SELECT o.id FROM telegram_otp_codes o JOIN users u ON o.user_id = u.id " +
-                       "WHERE LOWER(u.nickname) = LOWER(?) AND o.code = ? AND o.action = ? AND o.expires_at > ?";
+        String query = "SELECT o.id, o.code FROM telegram_otp_codes o JOIN users u ON o.user_id = u.id " +
+                       "WHERE LOWER(u.nickname) = LOWER(?) AND o.action = ? AND o.expires_at > ?";
         String deleteQuery = "DELETE FROM telegram_otp_codes WHERE id = ?";
-        
+        String codeHash = sha256Hex(code);
+
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(query)) {
             ps.setString(1, nickname);
-            ps.setString(2, code);
-            ps.setString(3, action);
-            ps.setTimestamp(4, new java.sql.Timestamp(System.currentTimeMillis()));
+            ps.setString(2, action);
+            ps.setTimestamp(3, new java.sql.Timestamp(System.currentTimeMillis()));
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
+                while (rs.next()) {
+                    String stored = rs.getString("code");
+                    boolean match = codeHash.equalsIgnoreCase(stored) || code.equals(stored);
+                    if (!match) continue;
                     int otpId = rs.getInt("id");
                     try (PreparedStatement psDel = conn.prepareStatement(deleteQuery)) {
                         psDel.setInt(1, otpId);
@@ -498,6 +548,20 @@ public class DatabaseManager {
             e.printStackTrace();
         }
         return false;
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] dig = md.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(dig.length * 2);
+            for (byte b : dig) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 
     public int getDailyStreak(String nickname) {
@@ -546,7 +610,52 @@ public class DatabaseManager {
         }
     }
 
+    /**
+     * Atomic claim: succeeds only if last_reward_claim still equals expectedLastClaim.
+     * Prevents double-claim races from concurrent clicks/servers.
+     *
+     * @return true if this caller won the claim
+     */
+    public boolean tryClaimDailyReward(String nickname, int newStreak, long claimTime, long expectedLastClaim) {
+        String query = "UPDATE users SET daily_streak = ?, last_reward_claim = ? "
+                + "WHERE LOWER(nickname) = LOWER(?) AND COALESCE(last_reward_claim, 0) = ?";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(query)) {
+            ps.setInt(1, newStreak);
+            ps.setLong(2, claimTime);
+            ps.setString(3, nickname);
+            ps.setLong(4, expectedLastClaim);
+            int updated = ps.executeUpdate();
+            if (updated > 0) {
+                invalidateCache(nickname);
+                return true;
+            }
+            return false;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     public void logAdminAction(String admin, String action, String target, String details) {
+        ensureAdminLogsTable();
+        
+        String insertQuery = "INSERT INTO admin_logs (admin, action, target, details) VALUES (?, ?, ?, ?)";
+        try (Connection conn = getConnection();
+             PreparedStatement psInsert = conn.prepareStatement(insertQuery)) {
+            psInsert.setString(1, admin);
+            psInsert.setString(2, action);
+            psInsert.setString(3, target != null ? target : "");
+            psInsert.setString(4, details != null ? details : "");
+            psInsert.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void ensureAdminLogsTable() {
+        if (adminLogsTableCreated) return;
+        
         String createTableQuery = "CREATE TABLE IF NOT EXISTS admin_logs (" +
                 "timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
                 "admin VARCHAR(64), " +
@@ -554,18 +663,10 @@ public class DatabaseManager {
                 "target VARCHAR(64), " +
                 "details VARCHAR(255)" +
                 ")";
-        String insertQuery = "INSERT INTO admin_logs (admin, action, target, details) VALUES (?, ?, ?, ?)";
-        try (Connection conn = getConnection()) {
-            try (PreparedStatement psCreate = conn.prepareStatement(createTableQuery)) {
-                psCreate.executeUpdate();
-            }
-            try (PreparedStatement psInsert = conn.prepareStatement(insertQuery)) {
-                psInsert.setString(1, admin);
-                psInsert.setString(2, action);
-                psInsert.setString(3, target != null ? target : "");
-                psInsert.setString(4, details != null ? details : "");
-                psInsert.executeUpdate();
-            }
+        try (Connection conn = getConnection();
+             PreparedStatement psCreate = conn.prepareStatement(createTableQuery)) {
+            psCreate.executeUpdate();
+            adminLogsTableCreated = true;
         } catch (SQLException e) {
             e.printStackTrace();
         }

@@ -2,6 +2,29 @@ import { Pool } from 'pg';
 import fs from 'fs';
 import path from 'path';
 
+// Sanitize console output to prevent Log Injection
+const originalError = console.error;
+const originalWarn = console.warn;
+const originalLog = console.log;
+const originalInfo = console.info;
+
+function sanitizeLogArgs(args: any[]): any[] {
+  return args.map((arg) => {
+    if (typeof arg === 'string') {
+      return arg.replace(/[\r\n]/g, ' ');
+    }
+    if (arg instanceof Error) {
+      return arg.stack ? arg.stack.replace(/[\r\n]/g, ' ') : arg.message.replace(/[\r\n]/g, ' ');
+    }
+    return arg;
+  });
+}
+
+console.error = (...args: any[]) => originalError.apply(console, sanitizeLogArgs(args));
+console.warn = (...args: any[]) => originalWarn.apply(console, sanitizeLogArgs(args));
+console.log = (...args: any[]) => originalLog.apply(console, sanitizeLogArgs(args));
+console.info = (...args: any[]) => originalInfo.apply(console, sanitizeLogArgs(args));
+
 const connectionString = process.env.DATABASE_URL;
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -61,8 +84,20 @@ export async function query(text: string, params?: any[]): Promise<{ rows: any[]
       });
 
       let sqliteText = text.replace(/\$\d+/g, '?');
-      sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+minutes'/gi, "datetime('now', '+$1 minutes')");
-      sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'(\d+)\s+seconds'/gi, "datetime('now', '+$1 seconds')");
+      
+      // Secure INTERVAL conversion: validate numeric values before substitution
+      sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'([^']+)\s+minutes'/gi, (match, num) => {
+        if (!/^\d+$/.test(num)) {
+          throw new Error(`Invalid INTERVAL value: potential SQL injection`);
+        }
+        return `datetime('now', '+${num} minutes')`;
+      });
+      sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP\s*\+\s*INTERVAL\s*'([^']+)\s+seconds'/gi, (match, num) => {
+        if (!/^\d+$/.test(num)) {
+          throw new Error(`Invalid INTERVAL value: potential SQL injection`);
+        }
+        return `datetime('now', '+${num} seconds')`;
+      });
       sqliteText = sqliteText.replace(/CURRENT_TIMESTAMP/gi, "datetime('now')");
 
       const isSelect =
@@ -94,7 +129,10 @@ export async function query(text: string, params?: any[]): Promise<{ rows: any[]
   try {
     const res = await pgPool!.query(text, params);
     const duration = Date.now() - start;
-    console.log('Executed PostgreSQL query', { duration, rows: res.rowCount });
+    // Only log query details in development
+    if (!isProduction && process.env.DEBUG_DB === 'true') {
+      console.log('Executed PostgreSQL query', { duration, rows: res.rowCount });
+    }
     return { rows: res.rows, rowCount: res.rowCount || 0 };
   } catch (error: any) {
     if (useSqlite) {
@@ -122,8 +160,19 @@ export async function getClient() {
   if (!initialized) {
     await initDb();
   }
-  if (useSqlite || useMemoryFallback) {
-    throw new Error('Transaction client is not supported in fallback SQLite/Memory mode.');
+  if (useSqlite) {
+    console.warn('[DB WARNING] getClient() requested in SQLite fallback mode. Transactions are simulated and NOT ATOMIC. ROLLBACK statements will not revert changes because queries are executed immediately in autocommit mode!');
+    return {
+      query: (text: string, params?: any[]) => query(text, params),
+      release: () => {},
+    };
+  }
+  if (useMemoryFallback) {
+    console.warn('[DB WARNING] getClient() requested in Memory fallback mode. Transactions are simulated and NOT ATOMIC. ROLLBACK statements will not revert changes!');
+    return {
+      query: (text: string, params?: any[]) => query(text, params),
+      release: () => {},
+    };
   }
   return await pgPool!.connect();
 }
@@ -161,7 +210,7 @@ async function initDb() {
       });
 
     const runSqliteMigrations = async (startVersion: number) => {
-      const migrations = ['01_init_sqlite.sql', '02_fixes_sqlite.sql', '03_telegram_2fa_sqlite.sql', '04_daily_rewards_sqlite.sql'];
+      const migrations = ['01_init_sqlite.sql', '02_fixes_sqlite.sql', '03_telegram_2fa_sqlite.sql', '04_daily_rewards_sqlite.sql', '05_add_pending_email_sqlite.sql'];
       for (let i = startVersion - 1; i < migrations.length; i++) {
         const migrationFile = migrations[i];
         const version = i + 1;
@@ -234,7 +283,7 @@ async function initDb() {
       const client = await pgPool!.connect();
       client.release();
 
-      const migrations = ['01_init.sql', '02_fixes.sql', '03_telegram_2fa.sql', '04_daily_rewards.sql'];
+      const migrations = ['01_init.sql', '02_fixes.sql', '03_telegram_2fa.sql', '04_daily_rewards.sql', '05_add_pending_email.sql'];
       for (let i = 0; i < migrations.length; i++) {
         const migrationFile = migrations[i];
         const version = i + 1;
@@ -287,10 +336,7 @@ async function initDb() {
         const dbPath = process.env.LIMBOAUTH_DB_PATH;
         if (!dbPath) {
           console.error(
-            '[DB ERROR] LIMBOAUTH_DB_PATH is not set. The SQLite fallback is required ' +
-            'but no database path was provided. Falling back to a relative ' +
-            '`limboauth.db` file. Set LIMBOAUTH_DB_PATH in your environment ' +
-            'to the absolute path of the LimboAuth SQLite database.'
+            '[DB ERROR] LIMBOAUTH_DB_PATH is not set. Using default path.'
           );
         }
         const resolvedDbPath = dbPath || 'limboauth.db';
