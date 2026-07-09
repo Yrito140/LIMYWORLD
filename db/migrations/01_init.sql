@@ -1,17 +1,20 @@
+-- Enable case-insensitive text extension
+CREATE EXTENSION IF NOT EXISTS citext;
+
 -- Create Users table
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
-    nickname VARCHAR(16) UNIQUE NOT NULL CONSTRAINT check_nickname_length CHECK (char_length(nickname) >= 3),
-    email VARCHAR(255) UNIQUE CONSTRAINT check_email_format CHECK (email ~* '^[A-Za-z0-9._%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,4}$'),
+    nickname CITEXT UNIQUE NOT NULL CONSTRAINT check_nickname_length CHECK (char_length(nickname) >= 3),
+    email CITEXT UNIQUE CONSTRAINT check_email_format CHECK (email ~* '^[A-Za-z0-9._%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,4}$'),
     password_hash VARCHAR(255) NOT NULL,
     totp_token VARCHAR(32) DEFAULT NULL,
-    reg_date BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000)::BIGINT,
+    reg_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     uuid VARCHAR(36) UNIQUE DEFAULT NULL,
     premium_uuid VARCHAR(36) DEFAULT NULL,
-    login_ip VARCHAR(45) DEFAULT NULL,
-    login_date BIGINT DEFAULT NULL,
-    issued_time BIGINT DEFAULT NULL,
-    registration_ip VARCHAR(45) DEFAULT NULL,
+    login_ip INET DEFAULT NULL,
+    login_date TIMESTAMP WITH TIME ZONE DEFAULT NULL,
+    issued_time TIMESTAMP WITH TIME ZONE DEFAULT NULL,
+    registration_ip INET DEFAULT NULL,
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     balance DECIMAL(15, 2) NOT NULL DEFAULT 0.00 CONSTRAINT check_positive_balance CHECK (balance >= 0.00),
     rank VARCHAR(32) NOT NULL DEFAULT 'player',
@@ -24,24 +27,21 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Indices for performance
-CREATE INDEX IF NOT EXISTS idx_users_nickname ON users (nickname);
-CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
-CREATE INDEX IF NOT EXISTS idx_users_uuid ON users (uuid);
+-- Note: Indices for nickname, email, and uuid are created automatically by the UNIQUE constraints.
 
 -- Create User Sessions table for HttpOnly JWT refresh token rotation
 CREATE TABLE IF NOT EXISTS user_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     token_hash VARCHAR(255) NOT NULL UNIQUE,
-    ip_address VARCHAR(45) DEFAULT NULL,
+    ip_address INET DEFAULT NULL,
     user_agent TEXT DEFAULT NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON user_sessions(user_id);
-CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON user_sessions(token_hash);
+-- Note: Index for token_hash is created automatically by the UNIQUE constraint.
 
 -- Create Email Verifications table
 CREATE TABLE IF NOT EXISTS email_verifications (
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     id SERIAL PRIMARY KEY,
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     action VARCHAR(100) NOT NULL,
-    ip_address VARCHAR(45) DEFAULT NULL,
+    ip_address INET DEFAULT NULL,
     user_agent TEXT DEFAULT NULL,
     details JSONB DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -115,16 +115,16 @@ CREATE INDEX IF NOT EXISTS idx_bans_is_active ON bans(is_active);
 CREATE OR REPLACE VIEW "AUTH" AS
 SELECT
     nickname AS "NICKNAME",
-    LOWER(nickname) AS "LOWERCASENICKNAME",
+    nickname AS "LOWERCASENICKNAME", -- CITEXT is already case-insensitive
     password_hash AS "HASH",
-    registration_ip AS "IP",
+    CAST(registration_ip AS VARCHAR(45)) AS "IP", -- Cast INET back to VARCHAR
     totp_token AS "TOTPTOKEN",
-    reg_date AS "REGDATE",
+    (EXTRACT(EPOCH FROM reg_date) * 1000)::BIGINT AS "REGDATE", -- Cast TIMESTAMPTZ back to BIGINT
     uuid AS "UUID",
     premium_uuid AS "PREMIUMUUID",
-    login_ip AS "LOGINIP",
-    login_date AS "LOGINDATE",
-    issued_time AS "ISSUEDTIME"
+    CAST(login_ip AS VARCHAR(45)) AS "LOGINIP", -- Cast INET back to VARCHAR
+    (EXTRACT(EPOCH FROM login_date) * 1000)::BIGINT AS "LOGINDATE", -- Cast TIMESTAMPTZ back to BIGINT
+    (EXTRACT(EPOCH FROM issued_time) * 1000)::BIGINT AS "ISSUEDTIME" -- Cast TIMESTAMPTZ back to BIGINT
 FROM users;
 
 -- Trigger function to handle LimboAuth INSERT, UPDATE, and DELETE operations on "AUTH" view
@@ -136,25 +136,25 @@ BEGIN
             nickname, password_hash, registration_ip, totp_token,
             reg_date, uuid, premium_uuid, login_ip, login_date, issued_time
         ) VALUES (
-            NEW."NICKNAME", NEW."HASH", NEW."IP", NEW."TOTPTOKEN",
-            NEW."REGDATE", NEW."UUID", NEW."PREMIUMUUID", NEW."LOGINIP", NEW."LOGINDATE", NEW."ISSUEDTIME"
+            NEW."NICKNAME", NEW."HASH", NEW."IP"::inet, NEW."TOTPTOKEN",
+            to_timestamp(NEW."REGDATE" / 1000.0), NEW."UUID", NEW."PREMIUMUUID", NEW."LOGINIP"::inet, to_timestamp(NEW."LOGINDATE" / 1000.0), to_timestamp(NEW."ISSUEDTIME" / 1000.0)
         );
         RETURN NEW;
     ELSIF TG_OP = 'UPDATE' THEN
         UPDATE users SET
             password_hash = NEW."HASH",
-            registration_ip = NEW."IP",
+            registration_ip = NEW."IP"::inet,
             totp_token = NEW."TOTPTOKEN",
-            reg_date = NEW."REGDATE",
+            reg_date = to_timestamp(NEW."REGDATE" / 1000.0),
             uuid = NEW."UUID",
             premium_uuid = NEW."PREMIUMUUID",
-            login_ip = NEW."LOGINIP",
-            login_date = NEW."LOGINDATE",
-            issued_time = NEW."ISSUEDTIME"
-        WHERE LOWER(nickname) = LOWER(OLD."NICKNAME");
+            login_ip = NEW."LOGINIP"::inet,
+            login_date = to_timestamp(NEW."LOGINDATE" / 1000.0),
+            issued_time = to_timestamp(NEW."ISSUEDTIME" / 1000.0)
+        WHERE nickname = OLD."NICKNAME"; -- No need for LOWER() with CITEXT
         RETURN NEW;
     ELSIF TG_OP = 'DELETE' THEN
-        DELETE FROM users WHERE LOWER(nickname) = LOWER(OLD."NICKNAME");
+        DELETE FROM users WHERE nickname = OLD."NICKNAME"; -- No need for LOWER() with CITEXT
         RETURN OLD;
     END IF;
     RETURN NULL;

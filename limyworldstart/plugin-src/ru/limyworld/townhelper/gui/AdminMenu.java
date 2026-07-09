@@ -2,14 +2,19 @@ package ru.limyworld.townhelper.gui;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitRunnable;
 import ru.limyworld.townhelper.LimyTownHelper;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -150,39 +155,39 @@ public class AdminMenu implements GuiPage {
             case SLOT_SURVIVAL:
                 player.setGameMode(org.bukkit.GameMode.SURVIVAL);
                 player.sendMessage("§a[Admin] §fРежим игры изменен на §eВыживание§f.");
-                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode survival");
+                logAdminAsync(player.getName(), "GAMEMODE", player.getName(), "Set gamemode survival");
                 break;
             case SLOT_CREATIVE:
                 player.setGameMode(org.bukkit.GameMode.CREATIVE);
                 player.sendMessage("§a[Admin] §fРежим игры изменен на §eТворческий§f.");
-                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode creative");
+                logAdminAsync(player.getName(), "GAMEMODE", player.getName(), "Set gamemode creative");
                 break;
             case SLOT_SPECTATOR:
                 player.setGameMode(org.bukkit.GameMode.SPECTATOR);
                 player.sendMessage("§a[Admin] §fРежим игры изменен на §eНаблюдатель§f.");
-                plugin.getDbManager().logAdminAction(player.getName(), "GAMEMODE", player.getName(), "Set gamemode spectator");
+                logAdminAsync(player.getName(), "GAMEMODE", player.getName(), "Set gamemode spectator");
                 break;
             case SLOT_VANISH:
                 player.performCommand("vanish");
-                plugin.getDbManager().logAdminAction(player.getName(), "VANISH", player.getName(), "Toggled vanish");
+                logAdminAsync(player.getName(), "VANISH", player.getName(), "Toggled vanish");
                 break;
             case SLOT_GOD:
                 player.performCommand("god");
-                plugin.getDbManager().logAdminAction(player.getName(), "GOD", player.getName(), "Toggled god mode");
+                logAdminAsync(player.getName(), "GOD", player.getName(), "Toggled god mode");
                 break;
             case SLOT_CO_I:
                 player.performCommand("co i");
                 break;
             case SLOT_KIT_ADMIN:
                 player.performCommand("kit admin");
-                plugin.getDbManager().logAdminAction(player.getName(), "KIT", player.getName(), "Claimed admin kit");
+                logAdminAsync(player.getName(), "KIT", player.getName(), "Claimed admin kit");
                 break;
 
             case SLOT_MOB_CLEAR:
                 plugin.getConfirmationMenu().open(player, "Удалить всех враждебных мобов в мирах?",
                         () -> {
                             clearHostiles();
-                            plugin.getDbManager().logAdminAction(player.getName(), "CLEAR_MOBS", null, "Cleared hostile mobs");
+                            logAdminAsync(player.getName(), "CLEAR_MOBS", null, "Cleared hostile mobs");
                             open(player);
                         },
                         () -> open(player)
@@ -192,7 +197,7 @@ public class AdminMenu implements GuiPage {
                 plugin.getConfirmationMenu().open(player, "Удалить все лежащие на земле предметы?",
                         () -> {
                             clearDrops();
-                            plugin.getDbManager().logAdminAction(player.getName(), "CLEAR_DROPS", null, "Cleared ground drops");
+                            logAdminAsync(player.getName(), "CLEAR_DROPS", null, "Cleared ground drops");
                             open(player);
                         },
                         () -> open(player)
@@ -201,22 +206,22 @@ public class AdminMenu implements GuiPage {
             case SLOT_WEATHER_SUN:
                 player.getWorld().setStorm(false);
                 player.sendMessage("§a[Admin] §fУстановлена ясная погода в мире §e" + player.getWorld().getName());
-                plugin.getDbManager().logAdminAction(player.getName(), "WEATHER", null, "Set weather clear in " + player.getWorld().getName());
+                logAdminAsync(player.getName(), "WEATHER", null, "Set weather clear in " + player.getWorld().getName());
                 break;
             case SLOT_WEATHER_RAIN:
                 player.getWorld().setStorm(true);
                 player.sendMessage("§a[Admin] §fУстановлена дождливая погода в мире §e" + player.getWorld().getName());
-                plugin.getDbManager().logAdminAction(player.getName(), "WEATHER", null, "Set weather storm in " + player.getWorld().getName());
+                logAdminAsync(player.getName(), "WEATHER", null, "Set weather storm in " + player.getWorld().getName());
                 break;
             case SLOT_TIME_DAY:
                 player.getWorld().setTime(1000);
                 player.sendMessage("§a[Admin] §fУстановлено время День в мире §e" + player.getWorld().getName());
-                plugin.getDbManager().logAdminAction(player.getName(), "TIME", null, "Set time day in " + player.getWorld().getName());
+                logAdminAsync(player.getName(), "TIME", null, "Set time day in " + player.getWorld().getName());
                 break;
             case SLOT_TIME_NIGHT:
                 player.getWorld().setTime(13000);
                 player.sendMessage("§a[Admin] §fУстановлено время Ночь в мире §e" + player.getWorld().getName());
-                plugin.getDbManager().logAdminAction(player.getName(), "TIME", null, "Set time night in " + player.getWorld().getName());
+                logAdminAsync(player.getName(), "TIME", null, "Set time night in " + player.getWorld().getName());
                 break;
 
             case SLOT_RELOAD:
@@ -224,7 +229,7 @@ public class AdminMenu implements GuiPage {
                         () -> {
                             plugin.reloadConfig();
                             player.sendMessage("§a[Admin] Конфигурация успешно перезагружена.");
-                            plugin.getDbManager().logAdminAction(player.getName(), "RELOAD", null, "Reloaded plugin configuration");
+                            logAdminAsync(player.getName(), "RELOAD", null, "Reloaded plugin configuration");
                             open(player);
                         },
                         () -> open(player)
@@ -245,7 +250,7 @@ public class AdminMenu implements GuiPage {
                     if (target != null) {
                         player.teleport(target);
                         player.sendMessage("§a[Admin] §fВы телепортировались к §e" + targetName);
-                        plugin.getDbManager().logAdminAction(player.getName(), "TELEPORT", targetName, "Teleported to player");
+                        logAdminAsync(player.getName(), "TELEPORT", targetName, "Teleported to player");
                     } else {
                         player.sendMessage("§cИгрок оффлайн.");
                     }
@@ -255,14 +260,14 @@ public class AdminMenu implements GuiPage {
                 if (targetName != null) {
                     player.closeInventory();
                     player.performCommand("openinv " + targetName);
-                    plugin.getDbManager().logAdminAction(player.getName(), "OPENINV", targetName, "Opened player inventory");
+                    logAdminAsync(player.getName(), "OPENINV", targetName, "Opened player inventory");
                 }
                 break;
             case SLOT_TARGET_ENDER:
                 if (targetName != null) {
                     player.closeInventory();
                     player.performCommand("openender " + targetName);
-                    plugin.getDbManager().logAdminAction(player.getName(), "OPENENDER", targetName, "Opened player ender chest");
+                    logAdminAsync(player.getName(), "OPENENDER", targetName, "Opened player ender chest");
                 }
                 break;
             case SLOT_TARGET_PUNISH:
@@ -301,7 +306,7 @@ public class AdminMenu implements GuiPage {
                                 String cmd = "eco " + action + " " + targetName + " " + Math.round(amount);
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
                                 player.sendMessage("§a[Admin] Выполнено: §f" + cmd);
-                                plugin.getDbManager().logAdminAction(player.getName(), "ECONOMY", targetName, action.toUpperCase() + " " + Math.round(amount) + " coins");
+                                logAdminAsync(player.getName(), "ECONOMY", targetName, action.toUpperCase() + " " + Math.round(amount) + " coins");
                             }
                     );
                 }
@@ -364,37 +369,50 @@ public class AdminMenu implements GuiPage {
     }
 
     private void clearHostiles() {
-        int count = 0;
-        for (org.bukkit.World world : Bukkit.getWorlds()) {
-            for (org.bukkit.entity.Entity entity : world.getEntities()) {
-                if (entity instanceof org.bukkit.entity.Monster) {
-                    entity.remove();
-                    count++;
-                }
-            }
-        }
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("limyworld.admin")) {
-                online.sendMessage("§8[§bAdmin§8] §fУспешно удалено §e" + count + " §fвраждебных мобов во всех мирах.");
-            }
-        }
+        clearEntitiesByClass("враждебных мобов", org.bukkit.entity.Monster.class);
     }
 
     private void clearDrops() {
-        int count = 0;
-        for (org.bukkit.World world : Bukkit.getWorlds()) {
-            for (org.bukkit.entity.Entity entity : world.getEntities()) {
-                if (entity instanceof org.bukkit.entity.Item) {
-                    entity.remove();
+        clearEntitiesByClass("лежащих предметов", org.bukkit.entity.Item.class);
+    }
+
+    private void clearEntitiesByClass(String label, Class<? extends Entity>... classes) {
+        List<Entity> toRemove = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            for (Class<? extends Entity> clazz : classes) {
+                toRemove.addAll(world.getEntitiesByClass(clazz));
+            }
+        }
+        final int total = toRemove.size();
+        new BukkitRunnable() {
+            int index = 0;
+            @Override
+            public void run() {
+                int count = 0;
+                while (index < toRemove.size() && count < 100) {
+                    toRemove.get(index++).remove();
                     count++;
                 }
+                if (index >= toRemove.size()) {
+                    cancel();
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        if (online.hasPermission("limyworld.admin")) {
+                            online.sendMessage("§8[§bAdmin§8] §fУспешно удалено §e" + total + " §f" + label + " во всех мирах.");
+                        }
+                    }
+                }
             }
-        }
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("limyworld.admin")) {
-                online.sendMessage("§8[§bAdmin§8] §fУспешно удалено §e" + count + " §fлежащих предметов во всех мирах.");
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void logAdminAsync(String admin, String action, String target, String details) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                plugin.getDbManager().logAdminAction(admin, action, target, details);
+            } catch (Exception e) {
+                plugin.getLogger().warning("Failed to log admin action " + action + " by " + admin + ": " + e.getMessage());
             }
-        }
+        });
     }
 
     private ItemStack item(Material m, String name, String lore) {

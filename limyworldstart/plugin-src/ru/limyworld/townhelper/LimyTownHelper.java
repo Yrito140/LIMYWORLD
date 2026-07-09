@@ -34,6 +34,7 @@ import net.luckperms.api.node.NodeType;
 import net.luckperms.api.node.types.InheritanceNode;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -85,6 +86,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
     final Map<UUID, Long> joinTimes = new ConcurrentHashMap<>();
     final Map<UUID, Integer> playerKills = new ConcurrentHashMap<>();
     final Map<UUID, Integer> playerDeaths = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> loginAttempts = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -103,7 +105,8 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                 cfg.getLong("database.max-lifetime-ms", 1800000),
                 cfg.getString("sqlite.fallback-path", "plugins/limboauth/limboauth.db"),
                 cfg.getInt("sqlite.max-pool-size", 5),
-                cfg.getLong("sqlite.connection-timeout-ms", 3000)
+                cfg.getLong("sqlite.connection-timeout-ms", 3000),
+                cfg.getBoolean("database.fail-closed", true)
         );
 
         RedisPublisher.Config redisCfg = new RedisPublisher.Config(
@@ -409,6 +412,20 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         return redisPublisher;
     }
 
+    /**
+     * Returns the set of LuckPerms group names that must NEVER be wiped or overwritten
+     * by the DB-driven rank synchronization (donor ranks, staff ranks, temporary ranks).
+     * Group names are lower-cased with {@link java.util.Locale#ROOT} so comparisons are
+     * case-insensitive. The list is sourced from {@code auth.protected-groups} in config.yml.
+     */
+    public java.util.Set<String> getProtectedGroups() {
+        java.util.Set<String> protectedGroups = new java.util.HashSet<>();
+        for (String group : getConfig().getStringList("auth.protected-groups")) {
+            protectedGroups.add(group.toLowerCase(java.util.Locale.ROOT));
+        }
+        return protectedGroups;
+    }
+
     // --- Player session helpers used by listeners and onDisable ---
 
     public boolean isAuthenticated(UUID uuid) {
@@ -417,6 +434,22 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     public void markAuthenticated(UUID uuid) {
         unauthenticated.remove(uuid);
+    }
+
+    public boolean isBackendLoginRequired() {
+        return getConfig().getBoolean("auth.backend-login-required", false);
+    }
+
+    void clearLoginAttempts(UUID uuid) {
+        loginAttempts.remove(uuid);
+    }
+
+    public int getLoginAttempts(UUID uuid) {
+        return loginAttempts.getOrDefault(uuid, 0);
+    }
+
+    public int incrementLoginAttempts(UUID uuid) {
+        return loginAttempts.merge(uuid, 1, Integer::sum);
     }
 
     public Map<UUID, Long> joinTimes() {
@@ -461,8 +494,8 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
                 Town town = resident.getTown();
                 stateName = town.getName();
             }
-        } catch (Exception ignored) {
-            // Towny may be absent on some sub-servers; ignore.
+        } catch (Throwable ignored) {
+            // Towny may be absent on some sub-servers or unavailable in async context; ignore.
         }
 
         double balance = economy != null
@@ -477,7 +510,10 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
             }
         }
 
-        dbManager.savePlayerData(player, balance, rank, stateName, newPlaytime, newKills, newDeaths);
+        boolean writeBalance = getConfig().getBoolean("economy.save-game-balance-to-users-balance", false);
+        String gameBalanceColumn = getConfig().getString("economy.game-balance-column", null);
+
+        dbManager.savePlayerData(player, balance, rank, stateName, newPlaytime, newKills, newDeaths, writeBalance, gameBalanceColumn);
     }
 
     void applyLoadedStats(Player player, DatabaseManager.PlayerStats stats) {
@@ -493,17 +529,32 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
         // FIX: actually apply the rank from DB to the LuckPerms user.
         // Previously saveUser() was called on an unmodified user, doing nothing.
+        // Stage 4 fix: preserve protected groups (donor/staff/temporary). Never wipe them,
+        // and only remove the current primary group's inheritance when it is not protected.
         if (luckPerms != null && stats.rank != null && !stats.rank.isEmpty()) {
             User user = luckPerms.getUserManager().getUser(player.getUniqueId());
             if (user != null) {
                 String currentPrimary = user.getPrimaryGroup();
                 if (currentPrimary == null || !currentPrimary.equalsIgnoreCase(stats.rank)) {
-                    Group targetGroup = luckPerms.getGroupManager().getGroup(stats.rank);
-                    if (targetGroup != null) {
-                        // Remove existing inheritance nodes (other groups) then add the target group.
-                        user.data().clear(NodeType.INHERITANCE::matches);
-                        user.data().add(InheritanceNode.builder(targetGroup).build());
-                        luckPerms.getUserManager().saveUser(user);
+                    Set<String> protectedGroups = getProtectedGroups();
+                    String rankLower = stats.rank.toLowerCase(Locale.ROOT);
+                    // Never override protected ranks from the database.
+                    if (protectedGroups.contains(rankLower)) {
+                        getLogger().info("Skipping rank sync for " + player.getName() +
+                            " because DB rank '" + stats.rank + "' is protected.");
+                    } else {
+                        Group targetGroup = luckPerms.getGroupManager().getGroup(stats.rank);
+                        if (targetGroup != null) {
+                            // Remove only the old primary inheritance if it is not protected.
+                            if (currentPrimary != null && !protectedGroups.contains(currentPrimary.toLowerCase(Locale.ROOT))) {
+                                Group currentGroup = luckPerms.getGroupManager().getGroup(currentPrimary);
+                                if (currentGroup != null) {
+                                    user.data().remove(InheritanceNode.builder(currentGroup).build());
+                                }
+                            }
+                            user.data().add(InheritanceNode.builder(targetGroup).build());
+                            luckPerms.getUserManager().saveUser(user);
+                        }
                     }
                 }
             }

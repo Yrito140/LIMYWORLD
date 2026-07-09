@@ -1,0 +1,12 @@
+name: premium
+permissions:
+- group.vip:
+    value: true
+- prefix.30.&f[&bPremium&f] &b:
+    value: true
+- weight.30:
+    value: true
+- essentials.heal:
+    value: true
+- essentials.hat:
+    value: true

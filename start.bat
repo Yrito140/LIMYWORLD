@@ -95,6 +95,12 @@ if not exist "%BASEDIR%\limyworldstart\proxy\forwarding.secret" (
     echo [INFO] Generating new forwarding.secret...
     powershell -Command "[guid]::NewGuid().ToString().Trim() | Out-File -NoNewline -Encoding utf8 '%BASEDIR%\limyworldstart\proxy\forwarding.secret'"
 )
+:: Sync forwarding.secret into backend Paper configs so velocity proxying works.
+:: Also force proxies.velocity to: enabled: true, online-mode: false, secret: <forwarding.secret>.
+if exist "%BASEDIR%\limyworldstart\proxy\forwarding.secret" (
+    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\survival\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\n)(    enabled: .*\n)(    online-mode: .*\n)(    secret: .*)'; $r = ""`$1    enabled: true`n    online-mode: false`n    secret: $secret""; $re.Replace($content, $r) | Set-Content -NoNewline $path"
+    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\lobby\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\n)(    enabled: .*\n)(    online-mode: .*\n)(    secret: .*)'; $r = ""`$1    enabled: true`n    online-mode: false`n    secret: $secret""; $re.Replace($content, $r) | Set-Content -NoNewline $path"
+)
 start "LIMYWORLD Proxy" /d "%BASEDIR%\limyworldstart\proxy" cmd /k "%JAVA%" -Xms512M -Xmx512M -jar velocity.jar
 ping -n 4 127.0.0.1 > nul
 

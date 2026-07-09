@@ -1,0 +1,47 @@
+# Velocity Configuration
+# Config version. Do not change this.
+config-version = "2.7"
+# The IP and port to bind the proxy to.
+bind = "0.0.0.0:25565"
+# What should be the MOTD? This gets displayed when the player adds your server to
+# their server list. Only MiniMessage format is accepted.
+motd = "\\<gradient:#55ff55:#55ffff>Политический RP Сервер\\</gradient> \\<white>[\\<gradient:#55ffff:#5555ff>LIMYWORLD\\</gradient>\\<white>]"
+# The maximum number of players that can connect to the proxy.
+show-max-players = 100
+# Whether to verify player logins with Mojang.
+# We set this to false to support cracked/offline clients.
+# LimboAuth will handle authentication.
+online-mode = false
+# Whether the proxy should prevent proxy connections (VPNs, etc.).
+prevent-proxy-connections = false
+# If client connection speeds are slow, you can adjust this value.
+read-timeout = 30000
+# Compression threshold.
+compression-threshold = 256
+# Compression level.
+compression-level = -1
+# How to forward player information to backend servers.
+# Modern is required for Paper modern forwarding.
+player-info-forwarding-mode = "modern"
+# Whether to announce Forge/LiteLoader mods.
+announce-forge = false
+#If you are using modern or BungeeGuard IP forwarding, configure a file that contains a unique secret here.
+#The file is expected to be UTF-8 encoded and not empty.
+forwarding-secret-file = "forwarding.secret"
+#Should the proxy enforce the new public key security standard? By default, this is on.
+force-key-authentication = false
+
+[servers]
+	lobby = "127.0.0.1:25566"
+	survival = "127.0.0.1:25567"
+	# После авторизации LimboAuth игрок попадает на лобби
+	try = ["lobby"]
+
+[forced-hosts]
+	# LimboAuth обрабатывает вход на прокси; бэкенд auth-сервер не нужен
+[advanced]
+	#Allows players transferred from other hosts via the
+	#Transfer packet (Minecraft 1.20.5) to be received.
+	accepts-transfers = false
+	# Advanced options.
+	compression-type = "velocity"

@@ -1,25 +1,25 @@
-'use client';
+'use client'
 
-import { useRef } from 'react';
-import { motion } from 'framer-motion';
-import { useCart } from '@/lib/cart-store';
-import { ShoppingCart } from 'lucide-react';
-import { useMouseGlow } from '@/hooks/use-mouse-glow';
-import { Product } from '@/types';
-import { formatPrice } from '@/lib/utils';
+import { useRef } from 'react'
+import { motion } from 'framer-motion'
+import { useCart } from '@/lib/cart-store'
+import { ShoppingCart } from 'lucide-react'
+import { useMouseGlow } from '@/hooks/use-mouse-glow'
+import { Product } from '@/types'
+import { formatPrice } from '@/lib/utils'
 
 interface ProductCardProps {
-  product: Product;
-  onAdd?: (product: Product) => void;
-  index?: number;
+  product: Product
+  onAdd?: (product: Product) => void
+  index?: number
 }
 
 export default function ProductCard({ product, onAdd, index = 0 }: ProductCardProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { position, isHovering } = useMouseGlow(ref);
-  const { items, updateQuantity } = useCart();
+  const ref = useRef<HTMLDivElement>(null)
+  const { position, isHovering } = useMouseGlow(ref)
+  const { items, updateQuantity } = useCart()
 
-  const cartItem = items.find(i => i.product.id === product.id);
+  const cartItem = items.find((i) => i.product.id === product.id)
 
   return (
     <motion.div
@@ -36,15 +36,27 @@ export default function ProductCard({ product, onAdd, index = 0 }: ProductCardPr
       }}
     >
       {/* Color accent bar */}
-      <div className="h-1 w-full" style={{ background: `linear-gradient(to right, ${product.color}, transparent)` }} />
+      <div
+        className="h-1 w-full"
+        style={{ background: `linear-gradient(to right, ${product.color}, transparent)` }}
+      />
 
       <div className="p-5">
         <div className="flex items-start justify-between mb-3">
           <div>
             <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">
-              {product.category === 'privilege' ? 'Привилегия' : product.category === 'crate' ? 'Ящик' : 'Ключ'}
+              {product.category === 'privilege'
+                ? 'Привилегия'
+                : product.category === 'crate'
+                  ? 'Ящик'
+                  : 'Ключ'}
             </span>
-            <h3 className="text-lg font-semibold text-white mt-0.5" style={{ color: product.color }}>{product.name}</h3>
+            <h3
+              className="text-lg font-semibold text-white mt-0.5"
+              style={{ color: product.color }}
+            >
+              {product.name}
+            </h3>
           </div>
           {product.popular && (
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium">
@@ -53,13 +65,15 @@ export default function ProductCard({ product, onAdd, index = 0 }: ProductCardPr
           )}
         </div>
 
-        <p className="text-sm text-zinc-500 line-clamp-2 mb-4 leading-relaxed">{product.description}</p>
+        <p className="text-sm text-zinc-500 line-clamp-2 mb-4 leading-relaxed">
+          {product.description}
+        </p>
 
         <div className="flex items-center justify-between">
           <span className="text-xl font-bold text-white">{formatPrice(product.price)}</span>
-          {onAdd && (
-            cartItem ? (
-              <div 
+          {onAdd &&
+            (cartItem ? (
+              <div
                 className="flex items-center rounded-xl overflow-hidden border"
                 style={{ borderColor: `${product.color}30`, background: `${product.color}08` }}
               >
@@ -97,13 +111,11 @@ export default function ProductCard({ product, onAdd, index = 0 }: ProductCardPr
                   border: `1px solid ${product.color}30`,
                 }}
               >
-                <ShoppingCart className="w-4 h-4" />
-                + В корзину
+                <ShoppingCart className="w-4 h-4" />+ В корзину
               </motion.button>
-            )
-          )}
+            ))}
         </div>
       </div>
     </motion.div>
-  );
+  )
 }

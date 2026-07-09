@@ -1,34 +1,37 @@
-'use client';
+'use client'
 
-import { motion } from 'framer-motion';
-import { keys, crates } from '@/lib/mock-data';
-import { formatPrice } from '@/lib/utils';
-import GlassCard from '@/components/ui/GlassCard';
-import PageTransition from '@/components/ui/PageTransition';
-import { useCart } from '@/lib/cart-store';
-import { ShoppingCart, Key, Plus } from 'lucide-react';
+import { motion } from 'framer-motion'
+import { keys, crates } from '@/lib/mock-data'
+import { formatPrice } from '@/lib/utils'
+import GlassCard from '@/components/ui/GlassCard'
+import PageTransition from '@/components/ui/PageTransition'
+import { useCart } from '@/lib/cart-store'
+import { ShoppingCart, Key, Plus } from 'lucide-react'
 
 export default function KeysPage() {
-  const { items, addItem, updateQuantity } = useCart();
+  const { items, addItem, updateQuantity } = useCart()
 
-  const handleAdd = (key: typeof keys[0]) => {
-    const crate = crates.find(c => c.id === key.crateId);
-    addItem({
-      id: key.id,
-      name: key.name,
-      price: key.price,
-      category: 'key',
-      description: `Ключ для ${crate?.name || 'ящика'} x${key.amount}`,
-      color: key.color,
-      gradient: key.gradient,
-    }, '');
-  };
+  const handleAdd = (key: (typeof keys)[0]) => {
+    const crate = crates.find((c) => c.id === key.crateId)
+    addItem(
+      {
+        id: key.id,
+        name: key.name,
+        price: key.price,
+        category: 'key',
+        description: `Ключ для ${crate?.name || 'ящика'} x${key.amount}`,
+        color: key.color,
+        gradient: key.gradient,
+      },
+      ''
+    )
+  }
 
   // Group by crate
-  const grouped = crates.map(c => ({
+  const grouped = crates.map((c) => ({
     crate: c,
-    keys: keys.filter(k => k.crateId === c.id),
-  }));
+    keys: keys.filter((k) => k.crateId === c.id),
+  }))
 
   return (
     <PageTransition>
@@ -47,29 +50,46 @@ export default function KeysPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: gi * 0.1 }}
               >
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: crate.color }}>
+                <h2
+                  className="text-lg font-semibold mb-4 flex items-center gap-2"
+                  style={{ color: crate.color }}
+                >
                   <span>{crate.icon}</span> {crate.name}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {crateKeys.map((key, i) => {
-                    const cartItem = items.find(item => item.product.id === key.id);
+                    const cartItem = items.find((item) => item.product.id === key.id)
                     return (
-                      <GlassCard key={key.id} glowColor={`${key.color}15`} className="p-5 flex items-center justify-between">
+                      <GlassCard
+                        key={key.id}
+                        glowColor={`${key.color}15`}
+                        className="p-5 flex items-center justify-between"
+                      >
                         <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: `${key.color}15` }}>
+                          <div
+                            className="w-12 h-12 rounded-xl flex items-center justify-center"
+                            style={{ background: `${key.color}15` }}
+                          >
                             <Key className="w-6 h-6" style={{ color: key.color }} />
                           </div>
                           <div>
                             <h3 className="text-white font-medium">{key.name}</h3>
-                            <p className="text-sm text-zinc-500">x{key.amount} {key.amount > 1 ? 'ключей' : 'ключ'}</p>
+                            <p className="text-sm text-zinc-500">
+                              x{key.amount} {key.amount > 1 ? 'ключей' : 'ключ'}
+                            </p>
                           </div>
                         </div>
                         <div className="flex items-center gap-4">
-                          <span className="text-xl font-bold text-white">{formatPrice(key.price)}</span>
+                          <span className="text-xl font-bold text-white">
+                            {formatPrice(key.price)}
+                          </span>
                           {cartItem ? (
-                            <div 
+                            <div
                               className="flex items-center rounded-xl overflow-hidden border"
-                              style={{ borderColor: `${key.color}30`, background: `${key.color}08` }}
+                              style={{
+                                borderColor: `${key.color}30`,
+                                background: `${key.color}08`,
+                              }}
                             >
                               <button
                                 onClick={() => updateQuantity(key.id, cartItem.quantity - 1)}
@@ -95,7 +115,11 @@ export default function KeysPage() {
                               whileTap={{ scale: 0.95 }}
                               onClick={() => handleAdd(key)}
                               className="p-2.5 rounded-xl transition-all duration-300 flex items-center gap-1"
-                              style={{ background: `${key.color}15`, color: key.color, border: `1px solid ${key.color}30` }}
+                              style={{
+                                background: `${key.color}15`,
+                                color: key.color,
+                                border: `1px solid ${key.color}30`,
+                              }}
                             >
                               <Plus className="w-3.5 h-3.5" />
                               <ShoppingCart className="w-4 h-4" />
@@ -103,7 +127,7 @@ export default function KeysPage() {
                           )}
                         </div>
                       </GlassCard>
-                    );
+                    )
                   })}
                 </div>
               </motion.div>
@@ -112,5 +136,5 @@ export default function KeysPage() {
         </div>
       </div>
     </PageTransition>
-  );
+  )
 }

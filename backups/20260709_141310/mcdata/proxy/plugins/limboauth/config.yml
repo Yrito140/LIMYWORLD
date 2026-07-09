@@ -1,0 +1,307 @@
+version: "1.1.14"
+# Available serializers:
+# LEGACY_AMPERSAND - "&c&lExample &c&9Text".
+# LEGACY_SECTION - "§c§lExample §c§9Text".
+# MINIMESSAGE - "<bold><red>Example</red> <blue>Text</blue></bold>". (https://webui.adventure.kyori.net/)
+# GSON - "[{"text":"Example","bold":true,"color":"red"},{"text":" ","bold":true},{"text":"Text","bold":true,"color":"blue"}]". (https://minecraft.tools/en/json_text.php/)
+# GSON_COLOR_DOWNSAMPLING - Same as GSON, but uses downsampling.
+serializer: MINIMESSAGE
+prefix: "<gradient:#55ff55:#55ffff>LIMYWORLD</gradient> <yellow>»</yellow> "
+
+# Don't use \n, use {NL} for new line, and {PRFX} for prefix.
+main:
+  # Maximum time for player to authenticate in milliseconds. If the player stays on the auth limbo for longer than this time, then the player will be kicked.
+  auth-time: 60000
+  enable-bossbar: true
+  # Available colors: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+  bossbar-color: RED
+  # Available overlays: PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20
+  bossbar-overlay: NOTCHED_20
+  min-password-length: 4
+  # Max password length for the BCrypt hashing algorithm, which is used in this plugin, can't be higher than 71. You can set a lower value than 71.
+  max-password-length: 71
+  check-password-strength: true
+  unsafe-passwords-file: "unsafe_passwords.txt"
+  # Players with premium nicknames should register/auth if this option is enabled
+  # Players with premium nicknames must login with a premium Minecraft account if this option is disabled
+  online-mode-need-auth: false
+  # WARNING: This is semi-experimental feature.
+  # Disable to allow offline-mode players using online-mode usernames
+  # If you disable it, be sure that online-mode players still can be offline-mode as there
+  # are no proper way to see if the player is joining via online-mode enabled client.
+  online-mode-need-auth-strict: true
+  # Needs floodgate plugin if disabled.
+  floodgate-need-auth: true
+  # TOTALLY disables hybrid auth feature
+  force-offline-mode: false
+  # Forces all players to get offline uuid
+  force-offline-uuid: false
+  # If enabled, the plugin will firstly check whether the player is premium through the local database, and secondly through Mojang API.
+  check-premium-priority-internal: true
+  # Delay in milliseconds before sending auth-confirming titles and messages to the player. (login-premium-title, login-floodgate, etc.)
+  premium-and-floodgate-messages-delay: 1250
+  # Forcibly set player's UUID to the value from the database
+  # If the player had the cracked account, and switched to the premium account, the cracked UUID will be used.
+  save-uuid: true
+  # Saves in the database the accounts of premium users whose login is via online-mode-need-auth: false
+  # Can be disabled to reduce the size of stored data in the database
+  save-premium-accounts: true
+  enable-totp: true
+  totp-need-password: true
+  register-need-repeat-password: true
+  change-password-need-old-password: true
+  # Used in unregister and premium commands.
+  confirm-keyword: "confirm"
+  # This prefix will be added to offline mode players nickname
+  offline-mode-prefix: ""
+  # This prefix will be added to online mode players nickname
+  online-mode-prefix: ""
+  # If you want to migrate your database from another plugin, which is not using BCrypt.
+  # You can set an old hash algorithm to migrate from.
+  # AUTHME - AuthMe SHA256(SHA256(password) + salt) that looks like $SHA$salt$hash (AuthMe, MoonVKAuth, DSKAuth, DBA)
+  # AUTHME_NP - AuthMe SHA256(SHA256(password) + salt) that looks like SHA$salt$hash (JPremium)
+  # SHA256_NP - SHA256(password) that looks like SHA$salt$hash
+  # SHA256_P - SHA256(password) that looks like $SHA$salt$hash
+  # SHA512_NP - SHA512(password) that looks like SHA$salt$hash
+  # SHA512_P - SHA512(password) that looks like $SHA$salt$hash
+  # SHA512_DBA - DBA plugin SHA512(SHA512(password) + salt) that looks like SHA$salt$hash (DBA, JPremium)
+  # MD5 - Basic md5 hash
+  # ARGON2 - Argon2 hash that looks like $argon2i$v=1234$m=1234,t=1234,p=1234$hash
+  # MOON_SHA256 - Moon SHA256(SHA256(password)) that looks like $SHA$hash (no salt)
+  # SHA256_NO_SALT - SHA256(password) that looks like $SHA$hash (NexAuth)
+  # SHA512_NO_SALT - SHA512(password) that looks like $SHA$hash (NexAuth)
+  # SHA512_P_REVERSED_HASH - SHA512(password) that looks like $SHA$hash$salt (nLogin)
+  # SHA512_NLOGIN - SHA512(SHA512(password) + salt) that looks like $SHA$hash$salt (nLogin)
+  # CRC32C - Basic CRC32C hash
+  # PLAINTEXT - Plain text
+  migration-hash: ARGON2
+  # Available dimensions: OVERWORLD, NETHER, THE_END
+  dimension: THE_END
+  purge-cache-millis: 3600000
+  purge-premium-cache-millis: 28800000
+  purge-bruteforce-cache-millis: 28800000
+  # Used to ban IPs when a possible attacker incorrectly enters the password
+  bruteforce-max-attempts: 10
+  # QR Generator URL, set {data} placeholder
+  qr-generator-url: "https://api.qrserver.com/v1/create-qr-code/?data={data}&size=200x200&ecc=M&margin=30"
+  totp-issuer: "LIMYWORLD"
+  bcrypt-cost: 10
+  login-attempts: 3
+  ip-limit-registrations: 3
+  totp-recovery-codes-amount: 16
+  # Time in milliseconds, when ip limit works, set to 0 for disable.
+  ip-limit-valid-time: 21600000
+  # Regex of allowed nicknames
+  # ^ means the start of the line, $ means the end of the line
+  # [A-Za-z0-9_] is a character set of A-Z, a-z, 0-9 and _
+  # {3,16} means that allowed length is from 3 to 16 chars
+  allowed-nickname-regex: "^[A-Za-z0-9_]{3,16}$"
+  load-world: false
+  # World file type:
+  #  SCHEMATIC (MCEdit .schematic, 1.12.2 and lower, not recommended)
+  #  STRUCTURE (structure block .nbt, any Minecraft version is supported, but the latest one is recommended).
+  #  WORLDEDIT_SCHEM (WorldEdit .schem, any Minecraft version is supported, but the latest one is recommended).
+  world-file-type: STRUCTURE
+  world-file-path: "world.nbt"
+  disable-falling: true
+  # World time in ticks (24000 ticks == 1 in-game day)
+  world-ticks: 1000
+  # World light level (from 0 to 15)
+  world-light-level: 15
+  # Available: ADVENTURE, CREATIVE, SURVIVAL, SPECTATOR
+  game-mode: ADVENTURE
+  # Custom isPremium URL
+  # You can use Mojang one's API (set by default)
+  # Or CloudFlare one's: https://api.ashcon.app/mojang/v2/user/%s
+  # Or use this code to make your own API: https://blog.cloudflare.com/minecraft-api-with-workers-coffeescript/
+  # Or implement your own API, it should just respond with HTTP code 200 (see parameters below) only if the player is premium
+  ispremium-auth-url: "https://api.mojang.com/users/profiles/minecraft/%s"
+  # Status codes (see the comment above)
+  # Responses with unlisted status codes will be identified as responses with a server error
+  # Set 200 if you use using Mojang or CloudFlare API
+  status-code-user-exists:
+    - 200
+  # Set 204 and 404 if you use Mojang API, 404 if you use CloudFlare API
+  status-code-user-not-exists:
+    - 204
+    - 404
+  # Set 429 if you use Mojang or CloudFlare API
+  status-code-rate-limit:
+    - 429
+  # Sample Mojang API exists response: {"name":"hevav","id":"9c7024b2a48746b3b3934f397ae5d70f"}
+  # Sample CloudFlare API exists response: {"uuid":"9c7024b2a48746b3b3934f397ae5d70f","username":"hevav", ...}
+  # 
+  # Sample Mojang API not exists response (sometimes can be empty): {"path":"/users/profiles/minecraft/someletters1234566","errorMessage":"Couldn't find any profile with that name"}
+  # Sample CloudFlare API not exists response: {"code":404,"error":"Not Found","reason":"No user with the name 'someletters123456' was found"}
+  # 
+  # Responses with an invalid scheme will be identified as responses with a server error
+  # Set this parameter to [], to disable JSON scheme validation
+  user-exists-json-validator-fields:
+    - "name"
+    - "id"
+  json-uuid-field: "id"
+  user-not-exists-json-validator-fields: []
+  # If Mojang rate-limits your server, we cannot determine if the player is premium or not
+  # This option allows you to choose whether every player will be defined as premium or as cracked while Mojang is rate-limiting the server
+  # True - as premium; False - as cracked
+  on-rate-limit-premium: false
+  # If Mojang API is down, we cannot determine if the player is premium or not
+  # This option allows you to choose whether every player will be defined as premium or as cracked while Mojang API is unavailable
+  # True - as premium; False - as cracked
+  on-server-error-premium: false
+  register-command:
+    - "/r"
+    - "/reg"
+    - "/register"
+  login-command:
+    - "/l"
+    - "/log"
+    - "/login"
+  totp-command:
+    - "/2fa"
+    - "/totp"
+  # New players will be kicked with registrations-disabled-kick message
+  disable-registrations: false
+  # Implement the automatic login using the plugin, the LimboAuth client mod and optionally using a custom launcher
+  # See https://github.com/Elytrium/LimboAuth-ClientMod
+  mod:
+    enabled: true
+    # Should the plugin forbid logging in without a mod
+    login-only-by-mod: false
+    # The key must be the same in the plugin config and in the server hash issuer, if you use it
+    verify-key: "MxoAEtxxSqVcViEPhAdoAoKk"
+  world-coords:
+    x: 0
+    y: 0
+    z: 0
+  auth-coords:
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    yaw: 0.0
+    pitch: 0.0
+  cracked-title-settings:
+    fade-in: 10
+    stay: 70
+    fade-out: 20
+    clear-after-login: false
+  premium-title-settings:
+    fade-in: 10
+    stay: 70
+    fade-out: 20
+  # Available values: FALSE, TRUE, PERMISSION
+  #  FALSE - the command will be disallowed
+  #  TRUE - the command will be allowed if player has false permission state
+  #  PERMISSION - the command will be allowed if player has true permission state
+  command-permission-state:
+    # Permission: limboauth.commands.changepassword
+    change-password: PERMISSION
+    # Permission: limboauth.commands.destroysession
+    destroy-session: PERMISSION
+    # Permission: limboauth.commands.premium
+    premium: PERMISSION
+    # Permission: limboauth.commands.totp
+    totp: PERMISSION
+    # Permission: limboauth.commands.unregister
+    unregister: PERMISSION
+    # Permission: limboauth.admin.forcechangepassword
+    force-change-password: PERMISSION
+    # Permission: limboauth.admin.forceregister
+    force-register: PERMISSION
+    # Permission: limboauth.admin.forceunregister
+    force-unregister: PERMISSION
+    # Permission: limboauth.admin.reload
+    reload: PERMISSION
+    # Permission: limboauth.admin.help
+    help: TRUE
+  strings:
+    reload: "{PRFX} &aКонфигурация успешно перезагружена!"
+    error-occurred: "{PRFX} &cПроизошла внутренняя ошибка!"
+    ratelimited: "{PRFX} &cПожалуйста, подождите перед повторной отправкой!"
+    database-error-kick: "{PRFX} &cПроизошла ошибка базы данных!"
+    not-player: "{PRFX} &cКонсоль не может выполнять эту команду!"
+    not-registered: "{PRFX} &cВы не зарегистрированы или ваш аккаунт имеет статус &6PREMIUM!"
+    cracked-command: "{PRFX}{NL}&aВы не можете использовать эту команду, так как ваш аккаунт &6PREMIUM&a!"
+    wrong-password: "{PRFX} &cНеверный пароль!"
+    nickname-invalid-kick: "{PRFX}{NL}&cВаш никнейм содержит запрещенные символы. Пожалуйста, смените никнейм!"
+    reconnect-kick: "{PRFX}{NL}&cПерезайдите на сервер для подтверждения вашего аккаунта!"
+    # 6 hours by default in ip-limit-valid-time
+    ip-limit-kick: "{PRFX}{NL}{NL}&cС вашего IP зарегистрировано слишком много аккаунтов. Пожалуйста, подождите или перезагрузите роутер."
+    wrong-nickname-case-kick: "{PRFX}{NL}&cВы должны войти под ником &6{0}&c, а не &6{1}&c."
+    bossbar: "{PRFX} Осталось &6{0} &fсек. для входа."
+    times-up: "{PRFX}{NL}&cВремя авторизации истекло."
+    login-premium: "{PRFX} Вы были автоматически авторизованы через PREMIUM аккаунт!" # Can be empty.
+    login-premium-title: "{PRFX} Добро пожаловать!" # Can be empty.
+    login-premium-subtitle: "&aВы вошли как лицензионный игрок!" # Can be empty.
+    login-floodgate: "{PRFX} Вы были автоматически авторизованы через Bedrock аккаунт!" # Can be empty.
+    login-floodgate-title: "{PRFX} Добро пожаловать!" # Can be empty.
+    login-floodgate-subtitle: "&aВы вошли как игрок Bedrock Edition!" # Can be empty.
+    login: "{PRFX} <gradient:#ff5555:#ffaa00>Пожалуйста, авторизуйтесь с помощью /login <пароль></gradient> (осталось {0} попыток)"
+    login-wrong-password: "{PRFX} <red>Неверный пароль! У вас осталось {0} попыток.</red>"
+    login-wrong-password-kick: "{PRFX}{NL}<red>Вы ввели неверный пароль слишком много раз!</red>"
+    login-successful: "{PRFX} <green>Вы успешно вошли в игру!</green>"
+    login-title: "<gradient:#ff5555:#ffaa00>Авторизация</gradient>" # Can be empty.
+    login-subtitle: "<gray>Осталось попыток: <yellow>{0}</yellow></gray>" # Can be empty.
+    login-successful-title: "<green>Добро пожаловать!</green>" # Can be empty.
+    login-successful-subtitle: "<gray>Вы успешно вошли на сервер</gray>" # Can be empty.
+    # Or if register-need-repeat-password set to false remove the "<repeat password>" part.
+    register: "{PRFX} <gradient:#ff5555:#ffaa00>Пожалуйста, зарегистрируйтесь с помощью /register <пароль> <повтор></gradient>"
+    register-different-passwords: "{PRFX} <red>Введенные пароли не совпадают!</red>"
+    register-password-too-short: "{PRFX} <red>Пароль слишком короткий!</red>"
+    register-password-too-long: "{PRFX} <red>Пароль слишком длинный!</red>"
+    register-password-unsafe: "{PRFX} <red>Ваш пароль небезопасен!</red>"
+    register-successful: "{PRFX} <green>Вы успешно зарегистрировались!</green>"
+    register-title: "<gradient:#ff5555:#ffaa00>Регистрация</gradient>" # Can be empty.
+    register-subtitle: "<gray>/register <пароль> <повтор></gray>" # Can be empty.
+    register-successful-title: "<green>Аккаунт создан!</green>" # Can be empty.
+    register-successful-subtitle: "<gray>Добро пожаловать на LIMYWORLD</gray>" # Can be empty.
+    unregister-successful: "{PRFX}{NL}&aВы успешно удалили регистрацию!"
+    unregister-usage: "{PRFX} Использование: &6/unregister <текущий пароль> confirm"
+    premium-successful: "{PRFX}{NL}&aВы успешно переключили режим аккаунта на &6PREMIUM&a!"
+    already-premium: "{PRFX} &cВаш аккаунт уже имеет статус &6PREMIUM&c!"
+    not-premium: "{PRFX} &cВаш аккаунт не является &6PREMIUM&c!"
+    premium-usage: "{PRFX} Использование: &6/premium <текущий пароль> confirm"
+    event-cancelled: "{PRFX} Событие авторизации было отменено"
+    force-unregister-successful: "{PRFX} &6{0} &aуспешно разрегистрирован!"
+    force-unregister-kick: "{PRFX}{NL}&aВаш аккаунт был разрегистрирован администратором!"
+    force-unregister-not-successful: "{PRFX} &cНе удалось разрегистрировать &6{0}&c. Возможно, он никогда не заходил."
+    force-unregister-usage: "{PRFX} Использование: &6/forceunregister <никнейм>"
+    registrations-disabled-kick: "{PRFX} Регистрации в данный момент отключены."
+    change-password-successful: "{PRFX} &aПароль успешно изменен!"
+    # Or if change-password-need-old-pass set to false remove the "<old password>" part.
+    change-password-usage: "{PRFX} Использование: &6/changepassword <старый пароль> <новый пароль>"
+    force-change-password-successful: "{PRFX} &aПароль игрока &6{0} &aуспешно изменен!"
+    force-change-password-message: "{PRFX} &aВаш пароль был изменен администратором на &6{0}&a!"
+    force-change-password-not-successful: "{PRFX} &cНе удалось изменить пароль для &6{0}&c."
+    force-change-password-not-registered: "{PRFX} &cИгрок &6{0}&c не зарегистрирован."
+    force-change-password-usage: "{PRFX} Использование: &6/forcechangepassword <никнейм> <новый пароль>"
+    force-register-usage: "{PRFX} Использование: &6/forceregister <никнейм> <пароль>"
+    force-register-incorrect-nickname: "{PRFX} &cНикнейм содержит запрещенные символы."
+    force-register-taken-nickname: "{PRFX} &cЭтот никнейм уже занят."
+    force-register-successful: "{PRFX} &aИгрок &6{0} &aуспешно зарегистрирован!"
+    force-register-not-successful: "{PRFX} &cНе удалось зарегистрировать игрока &6{0}&c."
+    totp: "{PRFX} Пожалуйста, введите ваш 2FA код с помощью &6/2fa <код>"
+    totp-title: "{PRFX}" # Can be empty.
+    totp-subtitle: "&aВведите ваш 2FA код с помощью &6/2fa <код>" # Can be empty.
+    totp-successful: "{PRFX} &a2FA успешно включена!"
+    totp-disabled: "{PRFX} &a2FA отключена!"
+    # Or if totp-need-pass set to false remove the "<current password>" part.
+    totp-usage: "{PRFX} Использование: &6/2fa enable <пароль>&f или &6/2fa disable <код>&f."
+    totp-wrong: "{PRFX} &cНеверный 2FA код!"
+    totp-already-enabled: "{PRFX} &c2FA уже включена. Отключите ее с помощью &6/2fa disable <код>&c."
+    totp-qr: "{PRFX} Нажмите здесь, чтобы открыть QR-код в браузере."
+    totp-token: "{PRFX} &aВаш секретный ключ 2FA &7(Нажмите для копирования)&a: &6{0}"
+    totp-recovery: "{PRFX} &aВаши коды восстановления &7(Нажмите для копирования)&a: &6{0}"
+    destroy-session-successful: "{PRFX} &eСессия успешно уничтожена, вам нужно будет войти снова после перезахода."
+    mod-session-expired: "{PRFX} Ваша сессия истекла, войдите снова."
+
+# Database settings
+database:
+  # Database type: mariadb, mysql, postgresql, sqlite or h2.
+  storage-type: POSTGRESQL
+  # Settings for Network-based database (like MySQL, PostgreSQL): 
+  hostname: "127.0.0.1:5432"
+  user: "postgres"
+  password: "limyworld_secure_pass_2026"
+  database: "limyworld"
+  connection-parameters: "?sslmode=disable&connect_timeout=5"

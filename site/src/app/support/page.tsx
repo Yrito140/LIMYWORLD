@@ -1,25 +1,48 @@
-'use client';
+'use client'
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import PageTransition from '@/components/ui/PageTransition';
-import GlassCard from '@/components/ui/GlassCard';
-import { faq } from '@/lib/mock-data';
-import { MessageCircle, Send, Users, ChevronDown, HelpCircle } from 'lucide-react';
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import PageTransition from '@/components/ui/PageTransition'
+import GlassCard from '@/components/ui/GlassCard'
+import { faq } from '@/lib/mock-data'
+import { MessageCircle, Send, Users, ChevronDown, HelpCircle } from 'lucide-react'
 
 const contacts = [
-  { icon: MessageCircle, name: 'Discord', desc: 'Основная площадка для общения', color: '#5865F2', link: 'https://discord.gg/limyworld' },
-  { icon: Send, name: 'Telegram', desc: 'Быстрая связь с администрацией', color: '#229ED9', link: 'https://t.me/limyworld' },
-  { icon: Users, name: 'VK', desc: 'Сообщество ВКонтакте', color: '#0077FF', link: 'https://vk.com/limyworld' },
-];
+  {
+    icon: MessageCircle,
+    name: 'Discord',
+    desc: 'Основная площадка для общения',
+    color: '#5865F2',
+    link: 'https://discord.gg/limyworld',
+  },
+  {
+    icon: Send,
+    name: 'Telegram',
+    desc: 'Быстрая связь с администрацией',
+    color: '#229ED9',
+    link: 'https://t.me/limyworld',
+  },
+  {
+    icon: Users,
+    name: 'VK',
+    desc: 'Сообщество ВКонтакте',
+    color: '#0077FF',
+    link: 'https://vk.com/limyworld',
+  },
+]
 
-function FAQItem({ item }: { item: typeof faq[0] }) {
-  const [open, setOpen] = useState(false);
+function FAQItem({ item }: { item: (typeof faq)[0] }) {
+  const [open, setOpen] = useState(false)
   return (
     <div className="border border-white/[0.06] rounded-xl overflow-hidden">
-      <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between p-4 text-left hover:bg-white/[0.02] transition-colors">
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between p-4 text-left hover:bg-white/[0.02] transition-colors"
+      >
         <span className="text-white text-sm font-medium pr-4">{item.question}</span>
-        <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-300 flex-shrink-0 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          className={`w-4 h-4 text-zinc-500 transition-transform duration-300 flex-shrink-0 ${open ? 'rotate-180' : ''}`}
+        />
       </button>
       <AnimatePresence>
         {open && (
@@ -35,7 +58,7 @@ function FAQItem({ item }: { item: typeof faq[0] }) {
         )}
       </AnimatePresence>
     </div>
-  );
+  )
 }
 
 export default function SupportPage() {
@@ -50,9 +73,12 @@ export default function SupportPage() {
 
           {/* Contact cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-16">
-            {contacts.map(c => (
+            {contacts.map((c) => (
               <a key={c.name} href={c.link} target="_blank" rel="noopener noreferrer">
-                <GlassCard glowColor={`${c.color}15`} className="p-6 text-center hover:scale-[1.02] transition-transform duration-300">
+                <GlassCard
+                  glowColor={`${c.color}15`}
+                  className="p-6 text-center hover:scale-[1.02] transition-transform duration-300"
+                >
                   <c.icon className="w-10 h-10 mx-auto mb-3" style={{ color: c.color }} />
                   <h3 className="text-lg font-semibold text-white mb-1">{c.name}</h3>
                   <p className="text-sm text-zinc-500">{c.desc}</p>
@@ -81,5 +107,5 @@ export default function SupportPage() {
         </div>
       </div>
     </PageTransition>
-  );
+  )
 }

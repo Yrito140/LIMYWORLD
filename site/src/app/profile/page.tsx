@@ -1,185 +1,196 @@
-'use client';
+'use client'
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import PageTransition from '@/components/ui/PageTransition';
-import GlassCard from '@/components/ui/GlassCard';
-import { formatPrice } from '@/lib/utils';
-import { Crown, Clock, Calendar, History, Swords, Shield, Heart, Trophy, User, LogOut } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import PageTransition from '@/components/ui/PageTransition'
+import GlassCard from '@/components/ui/GlassCard'
+import { formatPrice } from '@/lib/utils'
+import {
+  Crown,
+  Clock,
+  Calendar,
+  History,
+  Swords,
+  Shield,
+  Heart,
+  Trophy,
+  User,
+  LogOut,
+} from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 
 interface ProfileData {
-  nickname: string;
-  avatar: string;
-  uuid: string;
-  balance: number;
-  rank: string;
-  state: string;
-  playtime: string;
-  joinDate: string;
-  lastLogin: string;
-  kills: number;
-  deaths: number;
-  kd: string;
-  achievements: Array<{ name: string; description: string; unlocked: boolean }>;
-  purchases: Array<{ name: string; date: string; price: number }>;
-  role: string;
-  telegramId?: string;
-  hasTotp?: boolean;
+  nickname: string
+  avatar: string
+  uuid: string
+  balance: number
+  rank: string
+  state: string
+  playtime: string
+  joinDate: string
+  lastLogin: string
+  kills: number
+  deaths: number
+  kd: string
+  achievements: Array<{ name: string; description: string; unlocked: boolean }>
+  purchases: Array<{ name: string; date: string; price: number }>
+  role: string
+  telegramId?: string
+  hasTotp?: boolean
 }
 
 export default function ProfilePage() {
-  const router = useRouter();
-  const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const router = useRouter()
+  const [profile, setProfile] = useState<ProfileData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const [disableModalOpen, setDisableModalOpen] = useState(false);
-  const [setupModalOpen, setSetupModalOpen] = useState(false);
-  const [totpSecret, setTotpSecret] = useState('');
-  const [totpQrUrl, setTotpQrUrl] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [totpPassword, setTotpPassword] = useState('');
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  const [showBackupsStep, setShowBackupsStep] = useState(false);
-  const [totpError, setTotpError] = useState('');
-  const [totpLoading, setTotpLoading] = useState(false);
+  const [disableModalOpen, setDisableModalOpen] = useState(false)
+  const [setupModalOpen, setSetupModalOpen] = useState(false)
+  const [totpSecret, setTotpSecret] = useState('')
+  const [totpQrUrl, setTotpQrUrl] = useState('')
+  const [totpCode, setTotpCode] = useState('')
+  const [totpPassword, setTotpPassword] = useState('')
+  const [backupCodes, setBackupCodes] = useState<string[]>([])
+  const [showBackupsStep, setShowBackupsStep] = useState(false)
+  const [totpError, setTotpError] = useState('')
+  const [totpLoading, setTotpLoading] = useState(false)
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await fetch('/api/profile');
+        const res = await fetch('/api/profile')
         if (!res.ok) {
           if (res.status === 401) {
-            localStorage.removeItem('user');
-            window.dispatchEvent(new Event('auth_change'));
-            router.push('/login');
-            return;
+            localStorage.removeItem('user')
+            window.dispatchEvent(new Event('auth_change'))
+            router.push('/login')
+            return
           }
-          throw new Error('Не удалось загрузить данные профиля.');
+          throw new Error('Не удалось загрузить данные профиля.')
         }
-        const data = await res.json();
-        setProfile(data.profile);
+        const data = await res.json()
+        setProfile(data.profile)
       } catch (err: any) {
-        setError(err.message || 'Ошибка подключения.');
+        setError(err.message || 'Ошибка подключения.')
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
-    };
+    }
 
-    fetchProfile();
-  }, [router]);
+    fetchProfile()
+  }, [router])
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      localStorage.removeItem('user');
-      window.dispatchEvent(new Event('auth_change'));
-      router.push('/login');
-      router.refresh();
+      await fetch('/api/auth/logout', { method: 'POST' })
+      localStorage.removeItem('user')
+      window.dispatchEvent(new Event('auth_change'))
+      router.push('/login')
+      router.refresh()
     } catch (err) {
-      console.error('Logout error:', err);
+      console.error('Logout error:', err)
     }
-  };
+  }
 
   const handleStartTotpSetup = async () => {
-    setTotpError('');
-    setTotpCode('');
-    setTotpLoading(true);
+    setTotpError('')
+    setTotpCode('')
+    setTotpLoading(true)
     try {
-      const res = await fetch('/api/profile/totp', { method: 'POST' });
-      const data = await res.json();
+      const res = await fetch('/api/profile/totp', { method: 'POST' })
+      const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Не удалось инициировать настройку 2FA.');
+        throw new Error(data.error || 'Не удалось инициировать настройку 2FA.')
       }
-      setTotpSecret(data.secret);
-      setTotpQrUrl(data.qrCodeUrl);
-      setShowBackupsStep(false);
-      setSetupModalOpen(true);
+      setTotpSecret(data.secret)
+      setTotpQrUrl(data.qrCodeUrl)
+      setShowBackupsStep(false)
+      setSetupModalOpen(true)
     } catch (err: any) {
-      alert(err.message);
+      alert(err.message)
     } finally {
-      setTotpLoading(false);
+      setTotpLoading(false)
     }
-  };
+  }
 
   const handleConfirmTotpSetup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setTotpError('');
+    e.preventDefault()
+    setTotpError('')
     if (!totpCode || totpCode.trim().length !== 6) {
-      setTotpError('Введите 6-значный код.');
-      return;
+      setTotpError('Введите 6-значный код.')
+      return
     }
-    setTotpLoading(true);
+    setTotpLoading(true)
     try {
       const res = await fetch('/api/profile/totp', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: totpCode.trim() }),
-      });
-      const data = await res.json();
+      })
+      const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Неверный код подтверждения.');
+        throw new Error(data.error || 'Неверный код подтверждения.')
       }
-      setBackupCodes(data.backups || []);
-      setShowBackupsStep(true);
-      
-      const profRes = await fetch('/api/profile');
+      setBackupCodes(data.backups || [])
+      setShowBackupsStep(true)
+
+      const profRes = await fetch('/api/profile')
       if (profRes.ok) {
-        const profData = await profRes.json();
-        setProfile(profData.profile);
+        const profData = await profRes.json()
+        setProfile(profData.profile)
       }
     } catch (err: any) {
-      setTotpError(err.message);
+      setTotpError(err.message)
     } finally {
-      setTotpLoading(false);
+      setTotpLoading(false)
     }
-  };
+  }
 
   const handleDisableTotp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setTotpError('');
+    e.preventDefault()
+    setTotpError('')
     if (!totpPassword) {
-      setTotpError('Введите пароль.');
-      return;
+      setTotpError('Введите пароль.')
+      return
     }
     if (!totpCode || totpCode.trim().length === 0) {
-      setTotpError('Введите текущий код 2FA.');
-      return;
+      setTotpError('Введите текущий код 2FA.')
+      return
     }
-    setTotpLoading(true);
+    setTotpLoading(true)
     try {
       const res = await fetch('/api/profile/totp', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: totpPassword, code: totpCode.trim() }),
-      });
-      const data = await res.json();
+      })
+      const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Неверный пароль или код 2FA.');
+        throw new Error(data.error || 'Неверный пароль или код 2FA.')
       }
-      setDisableModalOpen(false);
-      setTotpPassword('');
-      setTotpCode('');
-      
-      const profRes = await fetch('/api/profile');
+      setDisableModalOpen(false)
+      setTotpPassword('')
+      setTotpCode('')
+
+      const profRes = await fetch('/api/profile')
       if (profRes.ok) {
-        const profData = await profRes.json();
-        setProfile(profData.profile);
+        const profData = await profRes.json()
+        setProfile(profData.profile)
       }
     } catch (err: any) {
-      setTotpError(err.message);
+      setTotpError(err.message)
     } finally {
-      setTotpLoading(false);
+      setTotpLoading(false)
     }
-  };
+  }
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#050505]">
         <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-cyan-400"></div>
       </div>
-    );
+    )
   }
 
   if (error || !profile) {
@@ -193,14 +204,13 @@ export default function ProfilePage() {
           Войти заново
         </button>
       </div>
-    );
+    )
   }
 
   return (
     <PageTransition>
       <div className="pt-24 pb-16 px-4 bg-[#050505] min-h-screen text-white">
         <div className="max-w-5xl mx-auto">
-          
           {/* Upper banner/avatar header */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-10 bg-white/[0.01] border border-white/5 rounded-3xl p-6 backdrop-blur-md">
             <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
@@ -232,7 +242,7 @@ export default function ProfilePage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-3">
               {(profile.role === 'ADMIN' || profile.role === 'MODERATOR') && (
                 <button
@@ -272,7 +282,9 @@ export default function ProfilePage() {
             <GlassCard className="p-5 text-center flex flex-col items-center justify-center">
               <User className="w-5 h-5 text-purple-400 mb-2" />
               <p className="text-xs text-zinc-500 mb-1">UUID игрока</p>
-              <p className="text-zinc-300 text-[10px] break-all font-mono select-all px-2 mt-1">{profile.uuid}</p>
+              <p className="text-zinc-300 text-[10px] break-all font-mono select-all px-2 mt-1">
+                {profile.uuid}
+              </p>
             </GlassCard>
           </div>
 
@@ -325,7 +337,9 @@ export default function ProfilePage() {
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-zinc-500 col-span-2">Достижения отсутствуют. Зайдите на сервер чтобы разблокировать их!</p>
+                  <p className="text-sm text-zinc-500 col-span-2">
+                    Достижения отсутствуют. Зайдите на сервер чтобы разблокировать их!
+                  </p>
                 )}
               </div>
             </GlassCard>
@@ -341,7 +355,10 @@ export default function ProfilePage() {
               <div className="space-y-3">
                 {profile.purchases.length > 0 ? (
                   profile.purchases.map((p, i) => (
-                    <div key={i} className="flex items-center justify-between py-3.5 px-5 rounded-2xl bg-white/[0.01] border border-white/5 hover:border-white/10 transition-all">
+                    <div
+                      key={i}
+                      className="flex items-center justify-between py-3.5 px-5 rounded-2xl bg-white/[0.01] border border-white/5 hover:border-white/10 transition-all"
+                    >
                       <div>
                         <p className="text-white text-sm font-semibold">{p.name}</p>
                         <p className="text-xs text-zinc-500 mt-0.5">{p.date}</p>
@@ -350,7 +367,9 @@ export default function ProfilePage() {
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-zinc-500 py-4 text-center">У вас пока нет покупок на сайте.</p>
+                  <p className="text-sm text-zinc-500 py-4 text-center">
+                    У вас пока нет покупок на сайте.
+                  </p>
                 )}
               </div>
             </GlassCard>
@@ -367,7 +386,9 @@ export default function ProfilePage() {
                 <div>
                   <p className="text-white text-sm font-semibold">Привязка Telegram</p>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    {profile.telegramId ? 'Ваш аккаунт привязан к Telegram.' : 'Привяжите Telegram для защиты аккаунта.'}
+                    {profile.telegramId
+                      ? 'Ваш аккаунт привязан к Telegram.'
+                      : 'Привяжите Telegram для защиты аккаунта.'}
                   </p>
                 </div>
                 {profile.telegramId ? (
@@ -378,15 +399,15 @@ export default function ProfilePage() {
                   <button
                     onClick={async () => {
                       try {
-                        const res = await fetch('/api/profile/telegram');
-                        const data = await res.json();
+                        const res = await fetch('/api/profile/telegram')
+                        const data = await res.json()
                         if (data.link) {
-                          window.open(data.link, '_blank');
+                          window.open(data.link, '_blank')
                         } else {
-                          alert(data.error || 'Ошибка');
+                          alert(data.error || 'Ошибка')
                         }
                       } catch (err) {
-                        alert('Ошибка при генерации ссылки');
+                        alert('Ошибка при генерации ссылки')
                       }
                     }}
                     className="mt-4 sm:mt-0 px-5 py-2.5 bg-[#229ED9] hover:bg-[#229ED9]/80 text-white font-semibold rounded-xl transition-colors shadow-lg shadow-[#229ED9]/20 cursor-pointer"
@@ -402,18 +423,22 @@ export default function ProfilePage() {
               {/* Google 2FA */}
               <div className="flex flex-col sm:flex-row items-center justify-between py-4 px-5 rounded-2xl bg-white/[0.01] border border-white/5">
                 <div>
-                  <p className="text-white text-sm font-semibold">Двухфакторная аутентификация (2FA)</p>
+                  <p className="text-white text-sm font-semibold">
+                    Двухфакторная аутентификация (2FA)
+                  </p>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    {profile.hasTotp ? '2FA активна. Ваш аккаунт защищен Google Authenticator.' : '2FA отключена. Защитите аккаунт кодами подтверждения.'}
+                    {profile.hasTotp
+                      ? '2FA активна. Ваш аккаунт защищен Google Authenticator.'
+                      : '2FA отключена. Защитите аккаунт кодами подтверждения.'}
                   </p>
                 </div>
                 {profile.hasTotp ? (
                   <button
                     onClick={() => {
-                      setTotpError('');
-                      setTotpCode('');
-                      setTotpPassword('');
-                      setDisableModalOpen(true);
+                      setTotpError('')
+                      setTotpCode('')
+                      setTotpPassword('')
+                      setDisableModalOpen(true)
                     }}
                     className="mt-4 sm:mt-0 px-5 py-2.5 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 text-red-400 font-semibold rounded-xl transition-colors cursor-pointer"
                   >
@@ -431,7 +456,6 @@ export default function ProfilePage() {
               </div>
             </GlassCard>
           </div>
-
         </div>
       </div>
 
@@ -449,9 +473,10 @@ export default function ProfilePage() {
                 <>
                   <h3 className="text-xl font-bold text-white mb-4">Настройка Google 2FA</h3>
                   <p className="text-xs text-zinc-400 mb-6">
-                    Отсканируйте QR-код в приложении Google Authenticator или аналогичном, либо введите секретный ключ вручную.
+                    Отсканируйте QR-код в приложении Google Authenticator или аналогичном, либо
+                    введите секретный ключ вручную.
                   </p>
-                  
+
                   {totpQrUrl && (
                     <div className="flex justify-center mb-6 p-2 bg-white rounded-2xl w-max mx-auto shadow-lg shadow-cyan-500/5">
                       <img src={totpQrUrl} alt="2FA QR Code" className="w-48 h-48" />
@@ -459,7 +484,9 @@ export default function ProfilePage() {
                   )}
 
                   <div className="mb-6">
-                    <span className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-1 font-semibold">Секретный ключ</span>
+                    <span className="block text-[10px] uppercase tracking-wider text-zinc-500 mb-1 font-semibold">
+                      Секретный ключ
+                    </span>
                     <div className="flex items-center justify-between p-3 bg-white/[0.02] border border-white/5 rounded-xl font-mono text-sm text-cyan-400 select-all">
                       {totpSecret}
                     </div>
@@ -467,13 +494,15 @@ export default function ProfilePage() {
 
                   <form onSubmit={handleConfirmTotpSetup} className="space-y-4">
                     <div>
-                      <label className="block text-xs text-zinc-400 mb-2">Введите полученный 6-значный код подтверждения</label>
+                      <label className="block text-xs text-zinc-400 mb-2">
+                        Введите полученный 6-значный код подтверждения
+                      </label>
                       <input
                         type="text"
                         maxLength={6}
                         placeholder="000000"
                         value={totpCode}
-                        onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                        onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                         className="w-full px-4 py-3 bg-white/[0.02] border border-white/5 focus:border-cyan-500/30 focus:outline-none rounded-xl text-center font-mono text-xl text-white tracking-widest"
                       />
                     </div>
@@ -502,7 +531,9 @@ export default function ProfilePage() {
                 <>
                   <h3 className="text-xl font-bold text-emerald-400 mb-4">2FA успешно включена!</h3>
                   <p className="text-xs text-zinc-400 mb-6">
-                    Сохраните эти резервные коды в надежном месте. Они позволят вам войти в аккаунт, если вы потеряете доступ к приложению аутентификации. Каждый код можно использовать только один раз.
+                    Сохраните эти резервные коды в надежном месте. Они позволят вам войти в аккаунт,
+                    если вы потеряете доступ к приложению аутентификации. Каждый код можно
+                    использовать только один раз.
                   </p>
 
                   <div className="grid grid-cols-2 gap-3 mb-6 font-mono text-sm text-zinc-300 bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center select-all">
@@ -539,7 +570,8 @@ export default function ProfilePage() {
             >
               <h3 className="text-xl font-bold text-white mb-4">Отключение 2FA</h3>
               <p className="text-xs text-zinc-400 mb-6">
-                Для отключения двухфакторной аутентификации введите текущий пароль от аккаунта и действующий 6-значный код из Google Authenticator.
+                Для отключения двухфакторной аутентификации введите текущий пароль от аккаунта и
+                действующий 6-значный код из Google Authenticator.
               </p>
 
               <form onSubmit={handleDisableTotp} className="space-y-4">
@@ -549,7 +581,7 @@ export default function ProfilePage() {
                     type="password"
                     placeholder="Введите ваш пароль"
                     value={totpPassword}
-                    onChange={e => setTotpPassword(e.target.value)}
+                    onChange={(e) => setTotpPassword(e.target.value)}
                     className="w-full px-4 py-3 bg-white/[0.02] border border-white/5 focus:border-cyan-500/30 focus:outline-none rounded-xl text-white text-sm"
                   />
                 </div>
@@ -561,7 +593,7 @@ export default function ProfilePage() {
                     maxLength={6}
                     placeholder="000000"
                     value={totpCode}
-                    onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                     className="w-full px-4 py-3 bg-white/[0.02] border border-white/5 focus:border-cyan-500/30 focus:outline-none rounded-xl font-mono text-center text-lg text-white tracking-widest"
                   />
                 </div>
@@ -590,5 +622,5 @@ export default function ProfilePage() {
         )}
       </AnimatePresence>
     </PageTransition>
-  );
+  )
 }

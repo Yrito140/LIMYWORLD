@@ -1,0 +1,58 @@
+menu_title: '&1&lПрофиль Гражданина'
+open_command:
+- profile
+- pro
+- профиль
+size: 45
+items:
+  'player_info':
+    material: PLAYER_HEAD
+    slot: 13
+    display_name: '&6&l{PLAYER_NAME}'
+    lore:
+    - '&7'
+    - '&fДолжность: &b%luckperms_primary_group_name%'
+    - '&fГосударство: &b%towny_town_name%'
+    - '&fСоюз: &b%towny_nation_name%'
+    - '&7'
+  'balance':
+    material: GOLD_INGOT
+    slot: 29
+    display_name: '&6&lФинансы'
+    lore:
+    - '&7'
+    - '&fЛичные активы: &e%essentials_balance_formatted% А'
+    - '&7'
+  'stats':
+    material: BOOK
+    slot: 31
+    display_name: '&b&lЛичное дело'
+    lore:
+    - '&7'
+    - '&fВремя на службе: &e%player_time_played_formatted%'
+    - '&fПодтвержденных устранений: &e%statistic_player_kills%'
+    - '&fПотерь оперативника: &e%statistic_deaths%'
+    - '&7'
+  'navigation':
+    material: COMPASS
+    slot: 33
+    display_name: '&a&lНавигация'
+    lore:
+    - '&7'
+    - '&fОткрыть глобальную карту'
+    - '&7(требуется подтверждение)'
+    - '&7'
+    left_click_commands:
+    - '[message] &a[Навигация] Ссылка на глобальную политическую карту: &fhttp://<YOUR_SERVER_IP>:8100' # Placeholder for BlueMap URL
+  'glass_pane_top':
+    material: BLUE_STAINED_GLASS_PANE
+    slots: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    display_name: ' '
+  'glass_pane_bottom':
+    material: BLUE_STAINED_GLASS_PANE
+    slots: [36, 37, 38, 39, 40, 41, 42, 43, 44]
+    display_name: ' '
+  'glass_pane_sides':
+    material: GRAY_STAINED_GLASS_PANE
+    slots: [9, 18, 27, 17, 26, 35]
+    display_name: ' '

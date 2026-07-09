@@ -1,0 +1,6 @@
+uuid: db78d513-7a86-3a49-8c9b-a8bba5a719fd
+name: yrito555
+primary-group: owner
+permissions:
+- name: group.owner
+  value: true

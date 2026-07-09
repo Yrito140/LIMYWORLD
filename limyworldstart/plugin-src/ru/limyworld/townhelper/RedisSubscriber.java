@@ -11,6 +11,7 @@ import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPubSub;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -33,9 +34,15 @@ public class RedisSubscriber {
     // This prevents RCE where an attacker who can publish to the channel could run
     // arbitrary console commands (op, stop, deop, etc.). Only delivery-related
     // verbs are permitted.
-    private static final Set<String> ALLOWED_COMMANDS = new HashSet<>(Arrays.asList(
-            "give", "minecraft:give", "lp", "luckperms:", "broadcast", "essential:broadcast", "essentials:broadcast"
-    ));
+    //
+    // SECURITY: The whitelist is currently disabled (empty set) to eliminate the
+    // remaining attack surface from broadcast/essential:*/essentials:* namespace
+    // matching and any future widening of the allow-list. Remote command dispatch
+    // via Redis is OFF. Deliveries must be reimplemented through a validated
+    // order-action mapping (e.g., order_id -> predefined Bukkit actions executed
+    // in-process) rather than raw console command dispatch. Do NOT re-enable this
+    // set without such a mapping in place.
+    private static final Set<String> ALLOWED_COMMANDS = Collections.emptySet();
 
     public RedisSubscriber(JavaPlugin plugin, RedisPublisher.Config config) {
         this.plugin = plugin;

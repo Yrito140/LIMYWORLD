@@ -1,0 +1,144 @@
+# This is the config file for EssentialsX.
+# This config was generated for version 2.22.0.
+# View the up-to-date default config at https://git.io/JG4z1
+
+# A color code between 0-9 or a-f. Set to 'none' to disable.
+ops-name-color: 'c'
+
+# The character(s) to prefix all nicknames, so that you know they are not true usernames.
+nickname-prefix: '~'
+
+# The maximum length allowed in nicknames. The nickname prefix is not included in this.
+max-nick-length: 16
+
+# When this option is enabled, nickname length checking will exclude color codes in player names.
+ignore-colors-in-max-nick-length: true
+
+# When this option is enabled, any nickname set by a player will be reset when their Minecraft account name changes.
+reset-nick-on-name-change: true
+
+# When this option is enabled, display names for hidden players will not be shown. This prevents players from being
+# able to see that they are online while vanished.
+hide-displayname-in-vanish: true
+
+# Disable this if you have any other plugin that modifies the display name of a player.
+# We have TownyChat, so we set this to false.
+change-displayname: false
+
+# When EssentialsChat.jar isn't used, force Essentials to add the prefix and suffix from permissions plugins to display names.
+add-prefix-suffix: false
+
+# When this option is enabled, the (tab) player list will be updated with the display name.
+change-playerlist: false
+
+# If the teleport destination is unsafe, should players be teleported to the nearest safe location?
+teleport-safety: true
+
+# The delay, in seconds, required between /home, /tp, etc.
+teleport-cooldown: 5
+
+# The delay, in seconds, before a player actually teleports.
+teleport-delay: 3
+
+# The delay, in seconds, during which a player can't be attacked by other players after being teleported by a command.
+teleport-invulnerability: 5
+
+# The delay, in seconds, required between /heal or /feed attempts.
+heal-cooldown: 60
+
+# Should potion effects be removed when healing a player?
+remove-effects-on-heal: true
+
+# The default radius when /near is used.
+near-radius: 100
+
+# Item spawn blacklist.
+item-spawn-blacklist:
+
+# Set this to true if you want permission-based item spawn rules.
+permission-based-item-spawn: false
+
+# The maximum number of entities that can be spawned per use of the /spawnmob command.
+spawnmob-limit: 10
+
+# Disabled commands here will prevent Essentials from handling the command.
+disabled-commands:
+  - nick
+  - team
+  - spawner
+
+# Set the locale for all messages.
+locale: ru
+
+# Should Essentials use the player's language instead of the server's when sending messages?
+per-player-locale: true
+
+# After this timeout in seconds, the player will be set as AFK.
+auto-afk: 300
+
+# After this timeout in seconds, the player will be kicked from the server.
+auto-afk-timeout: -1
+
+# When a player is AFK, should they be able to pick up items?
+disable-item-pickup-while-afk: true
+
+# Should Essentials automatically remove AFK status when a player moves?
+cancel-afk-on-move: true
+
+# You can disable the Minecraft death messages here.
+death-messages: true
+
+# Allow silent join/quit messages.
+allow-silent-join-quit: true
+
+# Custom join/quit messages.
+custom-join-message: "none"
+custom-quit-message: "none"
+
+# Use custom "Server Full" and "Whitelist" messages.
+use-custom-server-full-message: true
+use-custom-whitelist-message: true
+
+# Defines the balance new players start with.
+starting-balance: 1000
+
+# Defines the cost to use the given commands PER USE.
+command-costs:
+  # home: 100
+  # spawn: 50
+
+# Set this to a currency symbol you want to use.
+currency-symbol: ' А'
+
+# Set the maximum amount of money a player can have.
+max-money: 10000000000000
+
+# Set the minimum amount of money a player can have. Set to 0 to disable loans.
+min-money: 0
+
+# Enable economy logging.
+economy-log-enabled: true
+
+# Should Essentials announce to the server when someone logs in for the first time?
+newbies:
+  announce-format: '&6Гражданин {DISPLAYNAME} прибыл в LIMYWORLD!'
+  # When players spawn for the first time, which spawnpoint should be used?
+  spawnpoint: spawn
+  # Should players receive items on their first join?
+  kit: citizen
+
+# When players die, should they respawn at their first home or bed instead of the spawnpoint?
+respawn-at-home: false
+
+# Chat configuration.
+# EssentialsX Chat is not used, but we configure this for safety and to prevent conflicts.
+chat:
+  # Set radius to 0 for global chat.
+  # We let TownyChat handle this, but set it to global as a fallback.
+  radius: 0
+  # The format for chat messages.
+  # This will be ignored if TownyChat is working correctly.
+  format: '<{DISPLAYNAME}> {MESSAGE}'
+  group-formats:
+    # Default: '{WORLDNAME} {DISPLAYNAME}&7:&r {MESSAGE}'
+    # Admins: '{WORLDNAME} &c[{GROUP}]&r {DISPLAYNAME}&7:&c {MESSAGE}'

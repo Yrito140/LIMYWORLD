@@ -1,0 +1,8 @@
+name: vip
+permissions:
+- name: group.default
+  value: true
+- name: prefix.20.&a[VIP] &f
+  value: true
+- name: weight.20
+  value: true

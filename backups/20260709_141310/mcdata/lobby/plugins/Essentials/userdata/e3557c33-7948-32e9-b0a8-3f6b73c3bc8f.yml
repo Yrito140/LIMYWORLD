@@ -1,0 +1,39 @@
+teleportenabled: true
+teleportauto: false
+godmode: false
+flymode: false
+muted: false
+jailed: false
+ip-address: 192.168.0.130
+afk: false
+socialspy: false
+npc: false
+powertoolsenabled: true
+accepting-pay: true
+baltop-exempt: false
+timestamps:
+  lastteleport: 0
+  lastheal: 0
+  mute: 0
+  jail: 0
+  onlinejail: 0
+  logout: 1783303712355
+  login: 1783303651786
+money: '0'
+last-account-name: TinMine_
+lastlocation:
+  world: 061283b4-b52e-4bca-89a1-37ba758372f4
+  world-name: world
+  x: 0.5
+  y: 64.0
+  z: 0.5
+  yaw: 0.0
+  pitch: 0.0
+logoutlocation:
+  world: 061283b4-b52e-4bca-89a1-37ba758372f4
+  world-name: world
+  x: -86.4550291427023
+  y: 71.7531999805212
+  z: -5.522976731987282
+  yaw: -107.24990844726562
+  pitch: 5.54998254776001

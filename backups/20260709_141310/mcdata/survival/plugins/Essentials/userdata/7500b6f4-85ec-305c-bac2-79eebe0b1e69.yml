@@ -1,0 +1,39 @@
+teleportenabled: true
+teleportauto: false
+godmode: false
+flymode: false
+muted: false
+jailed: false
+ip-address: 127.0.0.1
+afk: false
+socialspy: false
+npc: false
+powertoolsenabled: true
+accepting-pay: true
+baltop-exempt: false
+timestamps:
+  lastteleport: 0
+  lastheal: 0
+  mute: 0
+  jail: 0
+  onlinejail: 0
+  logout: 1783289061470
+  login: 1783288378674
+money: '0'
+last-account-name: yrito
+lastlocation:
+  world: b1e7a758-186f-4d1f-9b04-4dede0a1f99f
+  world-name: world
+  x: -6.5
+  y: 73.0
+  z: -6.5
+  yaw: 0.0
+  pitch: 0.0
+logoutlocation:
+  world: b1e7a758-186f-4d1f-9b04-4dede0a1f99f
+  world-name: world
+  x: -148.0872347003543
+  y: 73.64162283255088
+  z: -100.87663145524321
+  yaw: 124.05003356933594
+  pitch: 20.550094604492188

@@ -1,10 +1,10 @@
-'use client';
+'use client'
 
-import { motion } from 'framer-motion';
-import Link from 'next/link';
-import PageTransition from '@/components/ui/PageTransition';
-import GlassCard from '@/components/ui/GlassCard';
-import { Crown, Package, Key, ArrowRight } from 'lucide-react';
+import { motion } from 'framer-motion'
+import Link from 'next/link'
+import PageTransition from '@/components/ui/PageTransition'
+import GlassCard from '@/components/ui/GlassCard'
+import { Crown, Package, Key, ArrowRight } from 'lucide-react'
 
 const donateCategories = [
   {
@@ -29,9 +29,14 @@ const donateCategories = [
     desc: 'Ключи для открытия ящиков',
     color: '#F59E0B',
     href: '/keys',
-    items: ['Обычный ключ — от 39 ₽', 'Редкий ключ — от 129 ₽', 'Эпический ключ — от 269 ₽', 'Легендарный ключ — от 549 ₽'],
+    items: [
+      'Обычный ключ — от 39 ₽',
+      'Редкий ключ — от 129 ₽',
+      'Эпический ключ — от 269 ₽',
+      'Легендарный ключ — от 549 ₽',
+    ],
   },
-];
+]
 
 export default function DonatePage() {
   return (
@@ -59,7 +64,7 @@ export default function DonatePage() {
                   <p className="text-sm text-zinc-500 mb-5">{cat.desc}</p>
 
                   <ul className="space-y-2 flex-1 mb-5">
-                    {cat.items.map(item => (
+                    {cat.items.map((item) => (
                       <li key={item} className="text-sm text-zinc-400 flex items-center gap-2">
                         <span className="w-1 h-1 rounded-full" style={{ background: cat.color }} />
                         {item}
@@ -70,7 +75,11 @@ export default function DonatePage() {
                   <Link
                     href={cat.href}
                     className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-medium transition-all duration-300 hover:scale-[1.02]"
-                    style={{ background: `${cat.color}15`, color: cat.color, border: `1px solid ${cat.color}30` }}
+                    style={{
+                      background: `${cat.color}15`,
+                      color: cat.color,
+                      border: `1px solid ${cat.color}30`,
+                    }}
                   >
                     Перейти <ArrowRight className="w-4 h-4" />
                   </Link>
@@ -80,10 +89,12 @@ export default function DonatePage() {
           </div>
 
           <div className="text-center mt-12">
-            <p className="text-sm text-zinc-600">Все покупки активируются автоматически после оплаты</p>
+            <p className="text-sm text-zinc-600">
+              Все покупки активируются автоматически после оплаты
+            </p>
           </div>
         </div>
       </div>
     </PageTransition>
-  );
+  )
 }
