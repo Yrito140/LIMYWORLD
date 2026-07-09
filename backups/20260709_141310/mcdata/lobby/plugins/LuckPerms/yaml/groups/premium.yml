@@ -1,8 +1,0 @@
-name: premium
-permissions:
-- name: group.vip
-  value: true
-- name: prefix.30.&b[Premium] &f
-  value: true
-- name: weight.30
-  value: true

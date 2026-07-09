@@ -1,8 +1,0 @@
-name: owner
-permissions:
-- prefix.90.&f[&6&lOwner&f] &6:
-    value: true
-- weight.90:
-    value: true
-- '*':
-    value: true

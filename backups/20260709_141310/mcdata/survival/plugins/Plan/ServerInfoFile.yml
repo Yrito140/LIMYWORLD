@@ -1,6 +1,0 @@
-# Changing the UUID in this file will make Plan regard your server as a completely new server
-# Tread with caution.
-Server:
-    ID: 1
-    UUID: "85a5ad23-8d42-4c28-8aeb-320cb34e1374"
-    Web_address: "http://127.0.0.1:8804"

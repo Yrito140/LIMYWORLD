@@ -1,5 +1,0 @@
-name: LimyLobbyHelper
-version: 1.0
-main: ru.limyworld.lobbyhelper.LimyLobbyHelper
-api-version: 1.20
-depend: [ZNPCsPlus, DeluxeMenus]

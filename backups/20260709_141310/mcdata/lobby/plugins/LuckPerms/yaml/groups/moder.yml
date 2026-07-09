@@ -1,8 +1,0 @@
-name: moder
-permissions:
-- name: group.premium
-  value: true
-- name: prefix.50.&9[Модер] &f
-  value: true
-- name: weight.50
-  value: true

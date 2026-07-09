@@ -1,6 +1,0 @@
-name: default
-permissions:
-- name: prefix.10.&7[Игрок] &7
-  value: true
-- name: weight.10
-  value: true
