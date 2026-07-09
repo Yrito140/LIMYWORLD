@@ -175,7 +175,17 @@ public class AuthCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        if (stats.twoFactorEnabled && stats.telegramId != null) {
+        boolean force2fa = false;
+        if (isStaff(player) && stats.telegramId != null) {
+            String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
+            String lastIp = stats.loginIp;
+            if (lastIp != null && !playerIp.equals(lastIp)) {
+                force2fa = true;
+                plugin.getLogger().warning("Strict 2FA enforced for staff member " + player.getName() + " due to IP change (Current: " + playerIp + ", Last: " + lastIp + ")");
+            }
+        }
+
+        if ((stats.twoFactorEnabled || force2fa) && stats.telegramId != null) {
             String code = dbManager.createOtp(player.getName(), "login");
             if (code != null) {
                 String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
@@ -256,5 +266,21 @@ public class AuthCommandExecutor implements CommandExecutor {
         if (stats != null) {
             applyLoadedStats(player, stats);
         }
+    }
+
+    private boolean isStaff(Player player) {
+        if (player.hasPermission("limyworld.staff") || player.isOp()) {
+            return true;
+        }
+        if (plugin.getLuckPerms() != null) {
+            User user = plugin.getLuckPerms().getUserManager().getUser(player.getUniqueId());
+            if (user != null) {
+                String grp = user.getPrimaryGroup().toLowerCase();
+                if (grp.equals("helper") || grp.equals("moder") || grp.equals("gladmin") || grp.equals("owner")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

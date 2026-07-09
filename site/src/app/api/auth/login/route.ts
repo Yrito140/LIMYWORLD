@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import {
   verifyPassword,
+  hashPassword,
   generateAccessToken,
   generateRefreshToken,
   createSession,
@@ -17,6 +18,8 @@ import { redis } from '@/lib/redis';
 
 const MAX_IDENTIFIER_LENGTH = 255;
 const MAX_PASSWORD_LENGTH = 256;
+const MAX_2FA_ATTEMPTS = 5;
+const TWO_FA_LOCKOUT_SECONDS = 300; // 5 minutes
 
 type TwoFaResult = {
   required: boolean;
@@ -30,6 +33,18 @@ async function check2fa(
   code: string | undefined,
   preferredMethod?: string
 ): Promise<TwoFaResult> {
+  // Rate limit 2FA attempts per user to prevent brute force
+  if (code) {
+    const twoFaLimit = await rateLimit(`2fa:${userId}`, MAX_2FA_ATTEMPTS, TWO_FA_LOCKOUT_SECONDS);
+    if (!twoFaLimit.success) {
+      return {
+        required: true,
+        valid: false,
+        error: `Слишком много попыток ввода кода 2FA. Попробуйте через ${Math.ceil(TWO_FA_LOCKOUT_SECONDS / 60)} минут.`,
+      };
+    }
+  }
+  
   const res = await query('SELECT totp_token, two_factor_enabled, telegram_id FROM users WHERE id = $1', [userId]);
   if (res.rowCount === 0) return { required: false, valid: true };
   const user = res.rows[0];
@@ -77,6 +92,25 @@ async function check2fa(
         `INSERT INTO telegram_otp_codes (user_id, code, action, expires_at) VALUES ($1, $2, $3, $4)`,
         [userId, hashedOtp, 'login', expiresAt]
       );
+
+      // Server-side validation of telegram_id before publishing to Redis
+      if (!user.telegram_id) {
+        return {
+          required: true,
+          valid: false,
+          method: 'telegram',
+          error: 'Telegram-аккаунт не привязан к вашему профилю.',
+        };
+      }
+      const dbCheck = await query('SELECT telegram_id FROM users WHERE id = $1', [userId]);
+      if (dbCheck.rowCount === 0 || String(dbCheck.rows[0].telegram_id) !== String(user.telegram_id)) {
+        return {
+          required: true,
+          valid: false,
+          method: 'telegram',
+          error: 'Ошибка верификации Telegram ID.',
+        };
+      }
 
       try {
         await redis.publish(
@@ -129,10 +163,12 @@ async function check2fa(
       }
     } catch {}
 
-    const isBackup = backups.includes(code.toLowerCase());
+    const pepper = process.env.BACKUP_CODES_PEPPER || '';
+    const hashedInput = crypto.createHmac('sha256', pepper).update(code.toLowerCase()).digest('hex');
+    const isBackup = backups.includes(hashedInput);
     if (isBackup) {
       // Remove used backup code from array
-      const updatedBackups = backups.filter(c => c !== code.toLowerCase());
+      const updatedBackups = backups.filter(c => c !== hashedInput);
       const updatedPayload = JSON.stringify({ secret, backups: updatedBackups });
       await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(updatedPayload), userId]);
       return { required: true, valid: true };
@@ -218,7 +254,7 @@ export async function POST(req: NextRequest) {
     const laUser = await findLimboAuthUser(identifierLower);
     if (laUser?.passwordHash && (await bcrypt.compare(password, laUser.passwordHash))) {
       let siteUserRes = await query(
-        `SELECT id, nickname, email, email_verified, role,
+        `SELECT id, nickname, email, password_hash, email_verified, role,
                 (SELECT is_active FROM bans WHERE user_id = users.id AND is_active = TRUE AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1) AS banned
          FROM users WHERE LOWER(nickname) = $1`,
         [identifierLower]
@@ -230,6 +266,10 @@ export async function POST(req: NextRequest) {
       }
 
       if (siteUser) {
+        if (siteUser.password_hash && (siteUser.password_hash.startsWith('$2a$') || siteUser.password_hash.startsWith('$2b$'))) {
+          const argonHash = await hashPassword(password);
+          await query('UPDATE users SET password_hash = $1 WHERE id = $2', [argonHash, siteUser.id]);
+        }
         if (!siteUser.email_verified && !siteUser.email.endsWith('@placeholder.local')) {
           return NextResponse.json(
             { error: 'Пожалуйста, подтвердите вашу почту перед входом в систему.' },
@@ -237,6 +277,7 @@ export async function POST(req: NextRequest) {
           );
         }
       } else {
+        const argonHash = await hashPassword(password);
         const insertRes = await query(
           `INSERT INTO users (nickname, email, password_hash, uuid, email_verified, role, balance, reg_date)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -244,7 +285,7 @@ export async function POST(req: NextRequest) {
           [
             laUser.nickname,
             `${laUser.nickname}@placeholder.local`,
-            laUser.passwordHash,
+            argonHash,
             laUser.uuid,
             false,
             'USER',
@@ -300,6 +341,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Неверный логин или пароль.' }, { status: 401 });
     }
 
+    if (user.password_hash.startsWith('$2a$') || user.password_hash.startsWith('$2b$')) {
+      const argonHash = await hashPassword(password);
+      await query('UPDATE users SET password_hash = $1 WHERE id = $2', [argonHash, user.id]);
+      user.password_hash = argonHash;
+    }
+
     if (!user.email_verified && !user.email.endsWith('@placeholder.local')) {
       return NextResponse.json(
         { error: 'Пожалуйста, подтвердите вашу почту перед входом в систему.' },
@@ -325,7 +372,7 @@ export async function POST(req: NextRequest) {
 
     return await issueSession(user, ip, userAgent);
   } catch (error) {
-    console.error('Login API error:', error);
+    console.error('Login API error:', error instanceof Error ? { message: error.message, stack: error.stack } : error);
     return NextResponse.json({ error: 'Произошла внутренняя ошибка сервера.' }, { status: 500 });
   }
 }

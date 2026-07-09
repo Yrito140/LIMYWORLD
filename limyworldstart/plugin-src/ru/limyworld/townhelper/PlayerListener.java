@@ -1,14 +1,20 @@
 package ru.limyworld.townhelper;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.*;
-import net.luckperms.api.model.user.User;
 
 import java.util.UUID;
 
@@ -19,20 +25,19 @@ public class PlayerListener implements Listener {
         this.plugin = plugin;
     }
 
+    private boolean locked(Player player) {
+        return plugin.isBackendLoginRequired() && plugin.unauthenticated.contains(player.getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoin(PlayerJoinEvent event) {
         event.setJoinMessage(null);
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
-        try {
-            player.getWorld().setGameRule(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS, false);
-            player.getWorld().setGameRule(org.bukkit.GameRule.LOG_ADMIN_COMMANDS, false);
-        } catch (Exception ignored) {}
-
+        // Ban check stays sync for safety; load stats async when possible later.
         if (plugin.getDbManager().isPlayerBanned(uuid)) {
             player.kickPlayer("§cВаш аккаунт заблокирован на этом сервере!");
-            event.setJoinMessage(null);
             return;
         }
 
@@ -40,58 +45,26 @@ public class PlayerListener implements Listener {
         plugin.playerKills.put(uuid, 0);
         plugin.playerDeaths.put(uuid, 0);
 
+        // Ensure player row exists (needed for stats/sync even without backend login).
         DatabaseManager.PlayerStats stats = plugin.getDbManager().loadPlayerData(player);
         if (stats == null) {
             plugin.getDbManager().insertPlayerIfAbsent(player);
-            stats = plugin.getDbManager().loadPlayerData(player);
         }
 
-        boolean isStaff = false;
-        if (player.hasPermission("limyworld.staff") || player.isOp()) {
-            isStaff = true;
-        } else if (plugin.getLuckPerms() != null) {
-            User user = plugin.getLuckPerms().getUserManager().getUser(uuid);
-            if (user != null) {
-                String grp = user.getPrimaryGroup().toLowerCase();
-                if (grp.equals("helper") || grp.equals("moder") || grp.equals("gladmin") || grp.equals("owner")) {
-                    isStaff = true;
-                }
-            }
-        }
-
-        boolean force2fa = false;
-        if (isStaff && stats != null && stats.telegramId != null) {
-            String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
-            String lastIp = stats.loginIp;
-            if (lastIp != null && !playerIp.equals(lastIp)) {
-                force2fa = true;
-                plugin.getLogger().warning("Strict 2FA enforced for staff member " + player.getName() + " due to IP change (Current: " + playerIp + ", Last: " + lastIp + ")");
-            }
-        }
-
-        if (stats != null && (stats.twoFactorEnabled || force2fa) && stats.telegramId != null) {
-            plugin.unauthenticated.add(uuid);
-            plugin.pendingTwoFactor.add(uuid);
-            
-            String code = plugin.getDbManager().createOtp(player.getName(), "login");
-            if (code != null) {
-                String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
-                com.google.gson.JsonObject json = new com.google.gson.JsonObject();
-                json.addProperty("type", "2fa_request");
-                json.addProperty("player", player.getName());
-                json.addProperty("telegram_id", stats.telegramId);
-                json.addProperty("ip", playerIp);
-                json.addProperty("code", code);
-                json.addProperty("last_ip", stats.loginIp != null ? stats.loginIp : "");
-                plugin.getRedisPublisher().publishMessage("limyworld:bot_messages", json.toString());
-            }
-            
-            player.sendMessage("§e[Безопасность] §fВам отправлен запрос подтверждения в Telegram. Подтвердите его в боте или введите: §a/2fa <код>");
+        if (!plugin.isBackendLoginRequired()) {
+            // LimboAuth on Velocity already authenticated the player.
+            plugin.unauthenticated.remove(uuid);
+            plugin.pendingTwoFactor.remove(uuid);
             return;
         }
 
-        if (stats != null) {
-            plugin.applyLoadedStats(player, stats);
+        plugin.unauthenticated.add(uuid);
+
+        String dbHash = plugin.getDbManager().loadPasswordHash(player.getName());
+        if (dbHash != null && !dbHash.isEmpty()) {
+            player.sendMessage("§cПожалуйста, авторизуйтесь с помощью: §a/login <пароль>");
+        } else {
+            player.sendMessage("§cПожалуйста, зарегистрируйтесь с помощью: §a/register <пароль> <повтор>");
         }
     }
 
@@ -104,63 +77,179 @@ public class PlayerListener implements Listener {
             plugin.syncPlayerDataToDb(player);
         }
         plugin.unauthenticated.remove(uuid);
+        plugin.pendingTwoFactor.remove(uuid);
         plugin.joinTimes.remove(uuid);
         plugin.playerKills.remove(uuid);
         plugin.playerDeaths.remove(uuid);
+        plugin.clearLoginAttempts(uuid);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            if (event.getFrom().getX() != event.getTo().getX()
-                    || event.getFrom().getY() != event.getTo().getY()
-                    || event.getFrom().getZ() != event.getTo().getZ()
-                    || event.getFrom().getYaw() != event.getTo().getYaw()
-                    || event.getFrom().getPitch() != event.getTo().getPitch()) {
-                event.setTo(event.getFrom());
-            }
+        if (!locked(event.getPlayer())) return;
+        if (event.getFrom().getX() != event.getTo().getX()
+                || event.getFrom().getY() != event.getTo().getY()
+                || event.getFrom().getZ() != event.getTo().getZ()
+                || event.getFrom().getYaw() != event.getTo().getYaw()
+                || event.getFrom().getPitch() != event.getTo().getPitch()) {
+            event.setTo(event.getFrom());
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
+        if (locked(event.getPlayer())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("§cВы должны авторизоваться, чтобы писать в чат!");
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
-            String message = event.getMessage().toLowerCase();
-            if (!message.startsWith("/login") && !message.startsWith("/register")
-                    && !message.startsWith("/l ") && !message.equals("/l")
-                    && !message.startsWith("/reg") && !message.startsWith("/2fa")) {
-                event.setCancelled(true);
-                event.getPlayer().sendMessage("§cВы должны авторизоваться, чтобы использовать команды!");
-            }
+        if (!locked(event.getPlayer())) return;
+        String message = event.getMessage().toLowerCase();
+        String[] parts = message.split("\\s+", 2);
+        String cmd = parts[0];
+        if (!cmd.equals("/login") && !cmd.equals("/register")
+                && !cmd.equals("/l") && !cmd.equals("/reg") && !cmd.equals("/2fa")) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cВы должны авторизоваться, чтобы использовать команды!");
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onInventoryOpen(InventoryOpenEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
+        if (event.getPlayer() instanceof Player && locked((Player) event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player && locked((Player) event.getWhoClicked())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player && locked((Player) event.getWhoClicked())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
+        if (locked(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
-        if (plugin.unauthenticated.contains(event.getPlayer().getUniqueId())) {
+        if (locked(event.getPlayer())) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onEntityDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player && locked((Player) event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player && locked((Player) event.getDamager())) {
+            event.setCancelled(true);
+        }
+        if (event.getEntity() instanceof Player && locked((Player) event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player && locked((Player) event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onFoodChange(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player && locked((Player) event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSwapHand(PlayerSwapHandItemsEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onItemConsume(PlayerItemConsumeEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPortal(PlayerPortalEvent event) {
+        if (locked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        if (locked(event.getPlayer()) && event.getCause() != PlayerTeleportEvent.TeleportCause.PLUGIN
+                && event.getCause() != PlayerTeleportEvent.TeleportCause.UNKNOWN) {
+            // Allow plugin teleports (spawn freeze), block player-driven portals etc.
+            if (event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+                    || event.getCause() == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                    || event.getCause() == PlayerTeleportEvent.TeleportCause.END_PORTAL
+                    || event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND) {
+                event.setCancelled(true);
+            }
         }
     }
 

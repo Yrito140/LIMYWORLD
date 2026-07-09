@@ -13,6 +13,7 @@ import redis.clients.jedis.JedisPubSub;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.logging.Level;
 
@@ -149,6 +150,11 @@ public class RedisSubscriber {
         }
     }
 
+    private static final Pattern SAFE_LP_PATTERN = Pattern.compile(
+            "^(lp|luckperms)\\s+user\\s+[a-zA-Z0-9_]{3,16}\\s+parent\\s+(set|add)\\s+(vip|vip\\+|premium|hero|ultra|legend)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
     /**
      * Returns true if the command's verb is on the delivery whitelist.
      * Compares only the leading command label (before the first space).
@@ -158,6 +164,37 @@ public class RedisSubscriber {
         String trimmed = command.trim();
         String label = trimmed.contains(" ") ? trimmed.substring(0, trimmed.indexOf(' ')) : trimmed;
         String lower = label.toLowerCase(Locale.ROOT);
+
+        // Strict arguments check for LuckPerms commands to prevent privilege escalation
+        if (lower.equals("lp") || lower.startsWith("luckperms:")) {
+            return SAFE_LP_PATTERN.matcher(trimmed).matches();
+        }
+
+        // For give commands, validate the item argument is alphanumeric (minecraft namespace allowed)
+        if (lower.equals("give") || lower.equals("minecraft:give")) {
+            // give <player> <item> [count] [data] [nbt]
+            // Item must be alphanumeric with optional minecraft: namespace and underscores
+            String[] parts = trimmed.split("\\s+");
+            if (parts.length < 3) return false; // Need at least: give player item
+            String item = parts[2].toLowerCase(Locale.ROOT);
+            // Allow minecraft:item_name format or just item_name
+            if (item.startsWith("minecraft:")) {
+                item = item.substring(10);
+            }
+            // Item names can only be lowercase letters, numbers, and underscores
+            if (!item.matches("^[a-z0-9_]+$")) {
+                return false;
+            }
+            // Player name must also be valid (no special chars that could inject commands)
+            if (parts.length >= 2) {
+                String playerName = parts[1];
+                if (!playerName.matches("^[a-zA-Z0-9_]{1,16}$")) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         // exact match OR the command is a namespaced variant of an allowed verb
         for (String allowed : ALLOWED_COMMANDS) {
             if (allowed.endsWith(":")) {

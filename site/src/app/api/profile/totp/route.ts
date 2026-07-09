@@ -128,8 +128,13 @@ async function handlePut(req: NextRequest, user: any) {
       backupCodes.push(crypto.randomBytes(4).toString('hex'));
     }
 
+    const pepper = process.env.BACKUP_CODES_PEPPER || '';
+    const hashedBackups = backupCodes.map(c =>
+      crypto.createHmac('sha256', pepper).update(c.toLowerCase()).digest('hex')
+    );
+
     // Store in JSON object: { secret: string, backups: string[] }
-    const payload = JSON.stringify({ secret, backups: backupCodes });
+    const payload = JSON.stringify({ secret, backups: hashedBackups });
     await query('UPDATE users SET totp_token = $1 WHERE id = $2', [encrypt(payload), user.userId]);
 
     await query(
@@ -193,7 +198,9 @@ async function handleDelete(req: NextRequest, user: any) {
       backups = parsed.backups || [];
     } catch {}
 
-    const isBackupUsed = backups.includes(code.toLowerCase());
+    const pepper = process.env.BACKUP_CODES_PEPPER || '';
+    const hashedInput = crypto.createHmac('sha256', pepper).update(code.toLowerCase()).digest('hex');
+    const isBackupUsed = backups.includes(hashedInput);
     if (!verifyTotp(secret, code) && !isBackupUsed) {
       return NextResponse.json({ error: 'Неверный код 2FA.' }, { status: 400 });
     }

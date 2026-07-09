@@ -3,7 +3,10 @@ package ru.limyworld.townhelper.gui;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -13,7 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class ConfirmationMenu implements GuiPage {
+public class ConfirmationMenu implements GuiPage, Listener {
 
     private final String title = "§8Подтверждение действия";
     private final Map<UUID, Runnable> onConfirm = new ConcurrentHashMap<>();
@@ -74,6 +77,20 @@ public class ConfirmationMenu implements GuiPage {
             player.closeInventory();
             if (run != null) run.run();
         }
+    }
+
+    /**
+     * Clean up callbacks when the confirmation inventory is closed without
+     * clicking Confirm or Cancel (e.g. Escape key, disconnect, plugin call).
+     * Prevents memory leak from orphaned Runnable references.
+     */
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player)) return;
+        if (!title.equals(event.getView().getTitle())) return;
+        UUID uuid = event.getPlayer().getUniqueId();
+        onConfirm.remove(uuid);
+        onCancel.remove(uuid);
     }
 
     private ItemStack createItem(Material material, String name, String lore) {

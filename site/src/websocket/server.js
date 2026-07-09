@@ -3,7 +3,31 @@ const Redis = require('ioredis');
 const { Pool } = require('pg');
 const jwt = require('jsonwebtoken');
 const url = require('url');
+const http = require('http');
 require('dotenv').config();
+
+// Sanitize console output to prevent Log Injection
+const originalError = console.error;
+const originalWarn = console.warn;
+const originalLog = console.log;
+const originalInfo = console.info;
+
+function sanitizeLogArgs(args) {
+  return args.map((arg) => {
+    if (typeof arg === 'string') {
+      return arg.replace(/[\r\n]/g, ' ');
+    }
+    if (arg instanceof Error) {
+      return arg.stack ? arg.stack.replace(/[\r\n]/g, ' ') : arg.message.replace(/[\r\n]/g, ' ');
+    }
+    return arg;
+  });
+}
+
+console.error = (...args) => originalError.apply(console, sanitizeLogArgs(args));
+console.warn = (...args) => originalWarn.apply(console, sanitizeLogArgs(args));
+console.log = (...args) => originalLog.apply(console, sanitizeLogArgs(args));
+console.info = (...args) => originalInfo.apply(console, sanitizeLogArgs(args));
 
 // =============================================================================
 // Configuration (all overridable via environment variables)
@@ -25,6 +49,11 @@ const WS_ALLOWED_ORIGINS = (process.env.WS_ALLOWED_ORIGINS || '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+
+if (process.env.NODE_ENV === 'production' && WS_ALLOWED_ORIGINS.includes('*')) {
+  console.error('[SECURITY WARNING] WS_ALLOWED_ORIGINS contains "*" in production mode! This completely disables origin verification.');
+  throw new Error('WS_ALLOWED_ORIGINS cannot be "*" in production mode');
+}
 
 // Connection limits
 const WS_MAX_PAYLOAD = parseInt(process.env.WS_MAX_PAYLOAD, 10) || 64 * 1024;            // 64 KB
@@ -201,87 +230,96 @@ async function dbQuery(text, params = []) {
 // `server` option instead of `port`. The plain `WS_PORT` below is intended
 // for development / internal use only.
 
-const wss = new WebSocketServer(
-  {
-    port: WS_PORT,
-    host: WS_HOST,
-    maxPayload: WS_MAX_PAYLOAD,
-    verifyClient: (info, cb) => {
-      // 1. Origin whitelist check
-      const origin = info.origin || info.req.headers.origin || '';
-      if (WS_ALLOWED_ORIGINS.length === 0) {
-        // Fail-closed: no whitelist configured => reject
-        return cb(false, 403, 'Forbidden: origin not allowed');
-      }
-      if (
-        !WS_ALLOWED_ORIGINS.includes('*') &&
-        !WS_ALLOWED_ORIGINS.includes(origin)
-      ) {
-        return cb(false, 403, 'Forbidden: origin not allowed');
-      }
-
-      // 2. Optional token authentication: ?token=... or Authorization: Bearer ...
-      let token = null;
-      try {
-        const parsed = new URL(info.req.url || '', 'http://localhost');
-        const tokenParam = parsed.searchParams.get('token');
-        if (tokenParam) {
-          token = tokenParam;
-        }
-      } catch (_) {
-        // Ignore URL parse errors
-      }
-      if (!token) {
-        const auth = info.req.headers['authorization'];
-        if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
-          token = auth.slice(7).trim();
-        }
-      }
-
-      if (!token) {
-        // Allow anonymous connections for stats visualizer on homepage
-        return cb(true);
-      }
-
-      if (!JWT_ACCESS_SECRET) {
-        return cb(false, 401, 'Unauthorized: missing token secret');
-      }
-
-      let payload;
-      try {
-        payload = jwt.verify(token, JWT_ACCESS_SECRET);
-      } catch (_) {
-        return cb(false, 401, 'Unauthorized: invalid token');
-      }
-      if (!payload || typeof payload !== 'object' || !payload.userId) {
-        return cb(false, 401, 'Unauthorized: bad token payload');
-      }
-
-      // 3. Verify an active, non-expired session exists in DB
-      dbQuery(
-        `SELECT id FROM user_sessions
-         WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP
-         LIMIT 1`,
-        [payload.userId]
-      )
-        .then((rows) => {
-          if (!Array.isArray(rows) || rows.length === 0) {
-            return cb(false, 401, 'Unauthorized: no active session');
-          }
-          // Stash userId for the connection handler
-          info.req.wsUserId = payload.userId;
-          cb(true);
-        })
-        .catch((err) => {
-          console.error('[WS-Auth] DB session lookup failed:', err.message);
-          cb(false, 503, 'Service Unavailable');
-        });
-    },
-  },
-  () => {
-    console.log(`WebSocket Server is listening on ws://${WS_HOST}:${WS_PORT}`);
+const server = http.createServer((req, res) => {
+  const parsedUrl = url.parse(req.url, true);
+  if (parsedUrl.pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+    return;
   }
-);
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
+});
+
+const wss = new WebSocketServer({
+  server,
+  maxPayload: WS_MAX_PAYLOAD,
+  verifyClient: (info, cb) => {
+    // 1. Origin whitelist check
+    const origin = info.origin || info.req.headers.origin || '';
+    if (WS_ALLOWED_ORIGINS.length === 0) {
+      // Fail-closed: no whitelist configured => reject
+      return cb(false, 403, 'Forbidden: origin not allowed');
+    }
+    if (
+      !WS_ALLOWED_ORIGINS.includes('*') &&
+      !WS_ALLOWED_ORIGINS.includes(origin)
+    ) {
+      return cb(false, 403, 'Forbidden: origin not allowed');
+    }
+
+    // 2. Optional token authentication: ?token=... or Authorization: Bearer ...
+    let token = null;
+    try {
+      const parsed = new URL(info.req.url || '', 'http://localhost');
+      const tokenParam = parsed.searchParams.get('token');
+      if (tokenParam) {
+        token = tokenParam;
+      }
+    } catch (_) {
+      // Ignore URL parse errors
+    }
+    if (!token) {
+      const auth = info.req.headers['authorization'];
+      if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+        token = auth.slice(7).trim();
+      }
+    }
+
+    if (!token) {
+      // Allow anonymous connections for stats visualizer on homepage
+      return cb(true);
+    }
+
+    if (!JWT_ACCESS_SECRET) {
+      return cb(false, 401, 'Unauthorized: missing token secret');
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, JWT_ACCESS_SECRET);
+    } catch (_) {
+      return cb(false, 401, 'Unauthorized: invalid token');
+    }
+    if (!payload || typeof payload !== 'object' || !payload.userId) {
+      return cb(false, 401, 'Unauthorized: bad token payload');
+    }
+
+    // 3. Verify an active, non-expired session exists in DB
+    dbQuery(
+      `SELECT id FROM user_sessions
+       WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP
+       LIMIT 1`,
+      [payload.userId]
+    )
+      .then((rows) => {
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return cb(false, 401, 'Unauthorized: no active session');
+        }
+        // Stash userId for the connection handler
+        info.req.wsUserId = payload.userId;
+        cb(true);
+      })
+      .catch((err) => {
+        console.error('[WS-Auth] DB session lookup failed:', err.message);
+        cb(false, 503, 'Service Unavailable');
+      });
+  },
+});
+
+server.listen(WS_PORT, WS_HOST, () => {
+  console.log(`WebSocket Server is listening on ws://${WS_HOST}:${WS_PORT}`);
+});
 
 // =============================================================================
 // Connection tracking
@@ -643,7 +681,7 @@ setTimeout(refreshDbStats, STATS_REFRESH_INITIAL_DELAY_MS);
 // Graceful shutdown
 // =============================================================================
 let shuttingDown = false;
-async function shutdown(signal) {
+async function shutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[WS] Received ${signal}, shutting down...`);
@@ -695,14 +733,16 @@ async function shutdown(signal) {
   }
 
   console.log('[WS] Shutdown complete.');
-  process.exit(0);
+  process.exit(exitCode);
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM', 0));
+process.on('SIGINT', () => shutdown('SIGINT', 0));
 process.on('uncaughtException', (err) => {
   console.error('[WS] uncaughtException:', err);
+  shutdown('uncaughtException', 1);
 });
 process.on('unhandledRejection', (reason) => {
   console.error('[WS] unhandledRejection:', reason);
+  shutdown('unhandledRejection', 1);
 });
