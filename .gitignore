@@ -47,3 +47,38 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Environment files (contain real secrets - never commit)
+.env
+site/.env
+site/.env.local
+site/.env.development.local
+site/.env.test.local
+site/.env.production.local
+limyworld_bot/.env
+
+# Python virtual environment
+__pycache__/
+*.pyc
+limyworld_bot/venv/
+
+# Logs
+*.log
+logs/
+
+# IDE / workspace
+*.code-workspace
+
+# Minecraft worlds & runtime server directories
+limyworldstart/lobby/
+limyworldstart/survival/
+limyworldstart/proxy/
+java/
+node/
+backups/
+
+target/
+build/
+.gradle/
+
+*.jar

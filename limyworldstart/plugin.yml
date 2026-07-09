@@ -1,0 +1,8 @@
+name: limyworld
+version: 1.0
+main: ru.limyworld.townhelper.LimyTownHelper
+api-version: 1.20
+commands:
+  tmenu:
+    description: Open Towny GUI Menu
+    aliases: [townmenu, tm]
