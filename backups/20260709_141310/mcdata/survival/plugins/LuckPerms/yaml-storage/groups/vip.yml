@@ -1,0 +1,12 @@
+name: vip
+permissions:
+- group.default:
+    value: true
+- prefix.20.&f[&eVIP&f] &e:
+    value: true
+- weight.20:
+    value: true
+- essentials.fly:
+    value: true
+- essentials.workbench:
+    value: true

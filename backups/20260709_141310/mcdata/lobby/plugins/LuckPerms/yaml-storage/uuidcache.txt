@@ -1,0 +1,2 @@
+# LuckPerms UUID lookup cache
+db78d513-7a86-3a49-8c9b-a8bba5a719fd:yrito555

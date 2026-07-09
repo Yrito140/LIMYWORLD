@@ -1,0 +1,6 @@
+name: default
+permissions:
+- prefix.10.&f[&7Player&f] &7:
+    value: true
+- weight.10:
+    value: true

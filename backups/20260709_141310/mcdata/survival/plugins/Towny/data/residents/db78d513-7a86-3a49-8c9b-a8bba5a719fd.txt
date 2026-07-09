@@ -1,0 +1,15 @@
+name=yrito555
+uuid=db78d513-7a86-3a49-8c9b-a8bba5a719fd
+lastOnline=1783100551870
+registered=1782684120746
+joinedTownAt=1782729413876
+isNPC=false
+title=
+surname=
+town=b4234a6f-b608-4d01-b090-2239c731ac50
+town-ranks=
+nation-ranks=
+friends=
+
+protectionStatus=residentBuild,residentDestroy,residentSwitch,residentItemUse
+metadata=

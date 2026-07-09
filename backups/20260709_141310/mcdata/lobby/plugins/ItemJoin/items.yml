@@ -1,0 +1,18 @@
+items-Version: 8
+items-Delay: 2
+items-Overwrite: true
+items-Spamming: false
+items-RestrictCount: false
+
+items:
+  server-selector:
+    id: COMPASS
+    slot: 4
+    name: '&a&lВыбор сервера &7(Правый клик)'
+    lore:
+      - '&7Нажмите, чтобы открыть меню выбора сервера.'
+    interact:
+      - 'player: serverselect'
+    itemflags: item-store, inventory-modify, death-drops, self-drops, unbreakable
+    triggers: join, respawn, world-switch
+    enabled-worlds: ALL

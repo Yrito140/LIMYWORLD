@@ -1,0 +1,31 @@
+# Staff Refund Plugin Configuration
+# Customize the server chat prefix for messages related to the Staff Refund Plugin.
+prefix: '&b[LIMYWORLD] &fВозврат &8| &7'
+
+# Messages Configuration
+# Customize messages displayed by the plugin. Modify as needed to match your server's style.
+messages:
+  # Message when rewards are refunded for a player
+  player-refunded: '&aУспешно возвращены награды для {player}!'
+  
+  # Message when attempting to refund a player who has never played on the server
+  NeverPlayed: '&cИгрок {player} никогда не играл на сервере.'
+  
+  # Message when a staff attempts to use /staffrefund within the cooldown period
+  player-refunded-cooldown: '&cВы можете использовать /staffrefund для этого игрока только раз в 24 часа!'
+  
+  # Usage message displayed when the command is used incorrectly
+  staffrefund-usage: '&cИспользование: /staffrefund <никнейм>'
+
+# Staff Refund Rewards Configuration
+# Define a list of rewards (commands or items) that players receive upon using the /staffrefund command.
+staffrefundrewards:
+  - 'reward1'
+  - 'reward2'
+
+# Cooldown Time Configuration
+# Set the cooldown duration for the /staffrefund command. In this example, the cooldown is 24 hours.
+cooldown-time:
+  hours: 24
+  minutes: 0
+  seconds: 0

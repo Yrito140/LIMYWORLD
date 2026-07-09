@@ -1,0 +1,67 @@
+# LimyTownHelper configuration
+# All secrets should be replaced per environment. Do NOT commit real credentials.
+
+database:
+  url: "jdbc:postgresql://127.0.0.1:5432/limyworld"
+  username: "postgres"
+  password: "CHANGE_ME_DB_PASSWORD"
+  driver: "org.postgresql.Driver"
+  max-pool-size: 10
+  connection-timeout-ms: 3000
+  idle-timeout-ms: 600000
+  max-lifetime-ms: 1800000
+  # If true, refuse to start when PostgreSQL is down (no SQLite fallback).
+  # Recommended true in production when using LimboAuth + shared Postgres.
+  fail-closed: true
+
+# SQLite is used as a fallback ONLY when fail-closed is false and PostgreSQL is unreachable.
+sqlite:
+  fallback-path: "../proxy/plugins/limboauth/limboauth.db"
+  max-pool-size: 5
+  connection-timeout-ms: 3000
+
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: "CHANGE_ME_REDIS_PASSWORD"
+  timeout-ms: 2000
+  ssl: false
+  pool:
+    max-total: 5
+    max-idle: 2
+  channel: "limyworld:stats"
+
+# Auth: LimboAuth on Velocity already authenticates players.
+# Keep backend-login-required: false to avoid double /login.
+# Set true only if you intentionally run a second auth layer on Paper.
+auth:
+  backend-login-required: false
+  max-login-attempts: 5
+  lockout-seconds: 300
+  # Staff/admin/donate groups that must NEVER be wiped when syncing rank from DB.
+  protected-groups:
+    - owner
+    - gladmin
+    - admin
+    - moder
+    - helper
+    - staff
+    - vip
+    - vip+
+    - premium
+    - hero
+    - ultra
+    - legend
+    - elite
+    - mythic
+    - titan
+    - imperator
+
+# Economy: game balance (Vault) is stored separately from website donate balance.
+# save-game-balance-to-users-balance: false prevents overwriting site balance on quit.
+economy:
+  save-game-balance-to-users-balance: false
+  game-balance-column: "game_balance"
+
+stats:
+  publish-interval-ticks: 100

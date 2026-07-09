@@ -1,0 +1,7 @@
+# default settings for all groups, all groups will take properties from this section unless player's primary group overrides a specific setting
+_DEFAULT_:
+  tabprefix: "%essentials_afk%%luckperms-prefix%"
+  tagprefix: "%essentials_afk%%luckperms-prefix%&f"
+  customtabname: "%player%"
+  tabsuffix: "%condition:town_suffix%"
+  tagsuffix: "%condition:town_suffix%"

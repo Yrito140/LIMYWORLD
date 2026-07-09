@@ -1,0 +1,31 @@
+npcs:
+  814f763c-415b-479b-914a-598ae675e63a:
+    name: limyworld
+    creator: 00000000-0000-0000-0000-000000000000
+    displayName: <gold><bold>LIMYWORLD
+    type: PLAYER
+    location:
+      world: world
+      x: -65.5
+      y: 73.0
+      z: -11.0
+      yaw: 0.0
+      pitch: 0.0
+    showInTab: false
+    spawnEntity: true
+    collidable: true
+    glowing: false
+    glowingColor: white
+    turnToPlayer: true
+    turnToPlayerDistance: -1
+    interactionCooldown: 0.0
+    scale: 1.0
+    visibility_distance: -1
+    skin:
+      mirrorSkin: false
+      name: Lincoln
+    actions:
+      RIGHT_CLICK:
+        '1':
+          action: console_command
+          value: dm open server_selector {player}

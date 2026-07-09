@@ -1,0 +1,111 @@
+# Сообщения для связи Discord -> Minecraft
+DiscordToMinecraftChatMessageFormat: "[&bDiscord&r | %toprolecolor%%toprolealias%&r] %name% &r> %message%"
+DiscordToMinecraftChatMessageFormatNoRole: "[&bDiscord&r] %name% &r> %message%"
+DiscordToMinecraftAllRolesSeparator: " | "
+DiscordToMinecraftMessageReplyFormat: " (в ответ %name%)"
+
+# Сообщения для связи Minecraft -> Discord
+MinecraftChatToDiscordMessageFormat: "**%primarygroup%** %displayname% > %message%"
+MinecraftChatToDiscordMessageFormatNoPrimaryGroup: "%displayname% > %message%"
+
+# Сообщения для хуков каналов чата
+ChatChannelHookMessageFormat: "%channelcolor%[%channelnickname%]&r %message%"
+
+# Сообщения Dynmap
+DynmapNameFormat: "[Discord | %toprolealias%] %username%"
+DynmapChatFormat: "%message%"
+DynmapDiscordFormat: "[Dynmap] %name% > %message%"
+
+# Формат консоли Discord
+DiscordConsoleChannelTimestampFormat: "EEE HH:mm:ss"
+DiscordConsoleChannelPrefix: "[{date} {level}{name}] "
+DiscordConsoleChannelSuffix: ""
+DiscordConsoleChannelPadding: 0
+
+# Сообщения об ошибках команд консоли
+DiscordChatChannelConsoleCommandNotifyErrorsFormat: "**%user%**, ваша попытка выполнить команду не удалась. Причина: %error%"
+
+# Сообщения команды списка игроков
+DiscordChatChannelListCommandFormatOnlinePlayers: "**Граждане онлайн (%playercount%):**"
+DiscordChatChannelListCommandFormatNoOnlinePlayers: "**На территории нет активных граждан.**"
+DiscordChatChannelListCommandPlayerFormat: "%displayname%"
+DiscordChatChannelListCommandAllPlayersSeparator: ", "
+
+# Системные сообщения Minecraft -> Discord (встраиваемые)
+MinecraftPlayerJoinMessage:
+  Enabled: true
+  Webhook: {Enable: false, AvatarUrl: "%botavatarurl%", Name: "%botname%"}
+  Content: ""
+  Embed:
+    Enabled: true
+    Color: "#00ff00"
+    Author: {ImageUrl: "%embedavatarurl%", Name: "ОПЕРАТИВНАЯ СВОДКА: Гражданин %username% зафиксирован в юрисдикции LIMYWORLD.", Url: ""}
+MinecraftPlayerFirstJoinMessage:
+  Enabled: true
+  Webhook: {Enable: false, AvatarUrl: "%botavatarurl%", Name: "%botname%"}
+  Content: ""
+  Embed:
+    Enabled: true
+    Color: "#ffd700"
+    Author: {ImageUrl: "%embedavatarurl%", Name: "ВАЖНО: Зарегистрирован новый гражданин %username%!", Url: ""}
+MinecraftPlayerLeaveMessage:
+  Enabled: true
+  Webhook: {Enable: false, AvatarUrl: "%botavatarurl%", Name: "%botname%"}
+  Content: ""
+  Embed:
+    Enabled: true
+    Color: "#ff0000"
+    Author: {ImageUrl: "%embedavatarurl%", Name: "ОПЕРАТИВНАЯ СВОДКА: Гражданин %username% покинул юрисдикцию LIMYWORLD.", Url: ""}
+MinecraftPlayerDeathMessage:
+  Enabled: true
+  Webhook: {Enable: false, AvatarUrl: "%botavatarurl%", Name: "%botname%"}
+  Content: ""
+  Embed:
+    Enabled: true
+    Color: "#000000"
+    Author: {ImageUrl: "%embedavatarurl%", Name: "ЭКСТРЕННОЕ СООБЩЕНИЕ: Зафиксирована потеря оперативника. Детали: %deathmessage%", Url: ""}
+MinecraftPlayerAchievementMessage:
+  Enabled: true
+  Webhook: {Enable: false, AvatarUrl: "%botavatarurl%", Name: "%botname%"}
+  Content: ""
+  Embed:
+    Enabled: true
+    Color: "#ffd700"
+    Author: {ImageUrl: "%embedavatarurl%", Name: "Досье гражданина %username% обновлено. Новое достижение: %achievement%!", Url: ""}
+
+# Обновления топика канала
+ChannelTopicUpdaterChatChannelTopicFormat: "Онлайн: %playercount%/%playermax% | Государств: %towny_num_towns% | Активных союзов: %towny_num_nations%"
+ChannelTopicUpdaterConsoleChannelTopicFormat: "TPS: %tps% | Память: %usedmemorygb%GB/%maxmemorygb%GB"
+ChannelTopicUpdaterChatChannelTopicAtServerShutdownFormat: "СЕРВЕР ВНЕ СЕТИ"
+ChannelTopicUpdaterConsoleChannelTopicAtServerShutdownFormat: "СЕРВЕР ВНЕ СЕТИ"
+
+# Команда /discord
+DiscordCommandFormat: "&b[Агентство] Присоединяйтесь к международному каналу связи: {INVITE}"
+
+# Сообщения об отсутствии прав и неизвестных командах
+NoPermissionMessage: "&c[Доступ] У вас нет допуска для выполнения этой операции."
+UnknownCommandMessage: "&c[Система] Команда не распознана."
+
+# Сообщения о статусе сервера
+DiscordChatChannelServerStartupMessage: ":white_check_mark: **[СИСТЕМА] Все модули сервера LIMYWORLD успешно загружены и работают в штатном режиме.**"
+DiscordChatChannelServerShutdownMessage: ":octagonal_sign: **[СИСТЕМА] Сервер LIMYWORLD завершает работу. Все оперативные данные сохранены.**"
+
+# Сообщение мониторинга
+ServerWatchdogMessage: "<@&ID_ВАШЕЙ_РОЛИ_АДМИНОВ>, внимание! Центральный процессор сервера не отвечает в течение %timeout% секунд. Возможна критическая ошибка! :fire::bangbang:"
+
+# Сообщения о привязке аккаунтов
+UnknownCode: "Код верификации не найден. Повторите процедуру."
+InvalidCode: "Введен неверный формат кода. Код верификации состоит из 4 цифр."
+DiscordAccountLinked: "Ваш профиль Discord был успешно верифицирован и привязан к гражданину %name%."
+DiscordAccountAlreadyLinked: "Ваш профиль Discord уже прошел верификацию с гражданином %username%."
+DiscordLinkedAccountRequired: "Для отправки сообщений в этот канал требуется верификация аккаунта. Используйте `/discord link` в игре, чтобы получить код и отправить его боту в личные сообщения."
+DiscordLinkedAccountCheckFailed: "Не удалось проверить статус верификации. Повторите попытку позже."
+CodeGenerated: "Ваш личный код для верификации: %code%. Отправьте этот код боту (%botname%) в личные сообщения в Discord."
+ClickToCopyCode: "Нажмите, чтобы скопировать код"
+MinecraftAccountLinked: "&b[Верификация] Ваш аккаунт успешно синхронизирован с профилем Discord %username%."
+MinecraftAccountAlreadyLinked: "&b[Верификация] Ваш аккаунт уже прошел синхронизацию."
+LinkedCommandSuccess: "&b[Верификация] Аккаунт Minecraft успешно синхронизирован с %name%."
+UnlinkCommandSuccess: "&b[Верификация] Синхронизация с %name% была разорвана."
+MinecraftNoLinkedAccount: "&c[Верификация] Ваш аккаунт Minecraft не прошел синхронизацию с Discord."
+LinkingError: "&c[Система] Произошла внутренняя ошибка при попытке верификации. Обратитесь в технический департамент."
+MinecraftNobodyFound: "&c[База данных] Гражданин с указанными данными (%target%) не найден."

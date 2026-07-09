@@ -1,0 +1,12 @@
+name=yrito
+uuid=7500b6f4-85ec-305c-bac2-79eebe0b1e69
+lastOnline=1783289061449
+registered=1783288378671
+joinedTownAt=0
+isNPC=false
+title=
+surname=
+friends=
+
+protectionStatus=residentBuild,residentDestroy,residentSwitch,residentItemUse
+metadata=

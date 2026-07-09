@@ -1,0 +1,8 @@
+name: admin
+permissions:
+- name: group.moder
+  value: true
+- name: prefix.80.&c[Админ] &f
+  value: true
+- name: weight.80
+  value: true
