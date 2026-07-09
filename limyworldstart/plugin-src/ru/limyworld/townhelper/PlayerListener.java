@@ -1,5 +1,6 @@
 package ru.limyworld.townhelper;
 
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -35,37 +36,42 @@ public class PlayerListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
-        // Ban check stays sync for safety; load stats async when possible later.
-        if (plugin.getDbManager().isPlayerBanned(uuid)) {
-            player.kickPlayer("§cВаш аккаунт заблокирован на этом сервере!");
-            return;
-        }
-
         plugin.joinTimes.put(uuid, System.currentTimeMillis());
         plugin.playerKills.put(uuid, 0);
         plugin.playerDeaths.put(uuid, 0);
 
-        // Ensure player row exists (needed for stats/sync even without backend login).
-        DatabaseManager.PlayerStats stats = plugin.getDbManager().loadPlayerData(player);
-        if (stats == null) {
-            plugin.getDbManager().insertPlayerIfAbsent(player);
-        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean banned = plugin.getDbManager().isPlayerBanned(uuid);
+            if (banned) {
+                Bukkit.getScheduler().runTask(plugin, () ->
+                    player.kickPlayer("§cВаш аккаунт заблокирован на этом сервере!")
+                );
+                return;
+            }
 
-        if (!plugin.isBackendLoginRequired()) {
-            // LimboAuth on Velocity already authenticated the player.
-            plugin.unauthenticated.remove(uuid);
-            plugin.pendingTwoFactor.remove(uuid);
-            return;
-        }
+            DatabaseManager.PlayerStats stats = plugin.getDbManager().loadPlayerData(player);
+            if (stats == null) {
+                plugin.getDbManager().insertPlayerIfAbsent(player);
+            }
 
-        plugin.unauthenticated.add(uuid);
+            boolean backendLogin = plugin.isBackendLoginRequired();
+            String dbHash = backendLogin ? plugin.getDbManager().loadPasswordHash(player.getName()) : null;
 
-        String dbHash = plugin.getDbManager().loadPasswordHash(player.getName());
-        if (dbHash != null && !dbHash.isEmpty()) {
-            player.sendMessage("§cПожалуйста, авторизуйтесь с помощью: §a/login <пароль>");
-        } else {
-            player.sendMessage("§cПожалуйста, зарегистрируйтесь с помощью: §a/register <пароль> <повтор>");
-        }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!backendLogin) {
+                    // LimboAuth on Velocity already authenticated the player.
+                    plugin.unauthenticated.remove(uuid);
+                    plugin.pendingTwoFactor.remove(uuid);
+                } else {
+                    plugin.unauthenticated.add(uuid);
+                    if (dbHash != null && !dbHash.isEmpty()) {
+                        player.sendMessage("§cПожалуйста, авторизуйтесь с помощью: §a/login <пароль>");
+                    } else {
+                        player.sendMessage("§cПожалуйста, зарегистрируйтесь с помощью: §a/register <пароль> <повтор>");
+                    }
+                }
+            });
+        });
     }
 
     @EventHandler
@@ -74,8 +80,21 @@ public class PlayerListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         if (!plugin.unauthenticated.contains(uuid)) {
-            plugin.syncPlayerDataToDb(player);
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                try {
+                    plugin.syncPlayerDataToDb(player);
+                } catch (Exception e) {
+                    plugin.getLogger().severe("Failed to sync quit data for " + player.getName() + ": " + e.getMessage());
+                } finally {
+                    Bukkit.getScheduler().runTask(plugin, () -> cleanupSession(uuid));
+                }
+            });
+        } else {
+            cleanupSession(uuid);
         }
+    }
+
+    private void cleanupSession(UUID uuid) {
         plugin.unauthenticated.remove(uuid);
         plugin.pendingTwoFactor.remove(uuid);
         plugin.joinTimes.remove(uuid);

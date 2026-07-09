@@ -1,91 +1,90 @@
-'use client';
+'use client'
 
-import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Gamepad2, Mail, Lock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import { motion } from 'framer-motion'
+import { Gamepad2, Mail, Lock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 
 function LoginContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const router = useRouter()
+  const searchParams = useSearchParams()
 
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   useEffect(() => {
     if (searchParams.get('verified') === 'true') {
-      setSuccess('Email успешно подтвержден! Теперь вы можете войти.');
+      setSuccess('Email успешно подтвержден! Теперь вы можете войти.')
     }
-  }, [searchParams]);
+  }, [searchParams])
 
-  const [requires2fa, setRequires2fa] = useState(false);
-  const [totpCode, setTotpCode] = useState('');
-  const [methodMessage, setMethodMessage] = useState('');
+  const [requires2fa, setRequires2fa] = useState(false)
+  const [totpCode, setTotpCode] = useState('')
+  const [methodMessage, setMethodMessage] = useState('')
 
-  const isValid = requires2fa 
-    ? totpCode.trim().length > 0 
-    : identifier.trim().length > 0 && password.length > 0;
+  const isValid = requires2fa
+    ? totpCode.trim().length > 0
+    : identifier.trim().length > 0 && password.length > 0
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+    e.preventDefault()
+    setError('')
+    setSuccess('')
 
     if (!isValid) {
-      setError('Заполните все поля.');
-      return;
+      setError('Заполните все поля.')
+      return
     }
 
-    setLoading(true);
+    setLoading(true)
 
     try {
-      const payload: any = { identifier, password };
+      const payload: any = { identifier, password }
       if (requires2fa) {
-        payload.totpCode = totpCode;
+        payload.totpCode = totpCode
       }
 
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      })
 
-      const data = await res.json();
+      const data = await res.json()
 
       if (res.status === 403 && data.requires2fa) {
-        setRequires2fa(true);
-        setMethodMessage(data.error); // We returned instructions in 'error' field
-        setError('');
-        setLoading(false);
-        return;
+        setRequires2fa(true)
+        setMethodMessage(data.error) // We returned instructions in 'error' field
+        setError('')
+        setLoading(false)
+        return
       }
 
       if (!res.ok) {
-        setError(data.error || 'Произошла ошибка при входе.');
-        setLoading(false);
-        return;
+        setError(data.error || 'Произошла ошибка при входе.')
+        setLoading(false)
+        return
       }
 
-      setSuccess('Успешный вход! Перенаправление...');
-      
-      // Store auth in local storage for instant navbar state updates if needed
-      localStorage.setItem('user', JSON.stringify(data.user));
-      window.dispatchEvent(new Event('auth_change'));
-      
-      setTimeout(() => {
-        router.push('/profile');
-        router.refresh();
-      }, 1500);
+      setSuccess('Успешный вход! Перенаправление...')
 
+      // Store auth in local storage for instant navbar state updates if needed
+      localStorage.setItem('user', JSON.stringify(data.user))
+      window.dispatchEvent(new Event('auth_change'))
+
+      setTimeout(() => {
+        router.push('/profile')
+        router.refresh()
+      }, 1500)
     } catch (err) {
-      setError('Не удалось подключиться к серверу.');
-      setLoading(false);
+      setError('Не удалось подключиться к серверу.')
+      setLoading(false)
     }
-  };
+  }
 
   return (
     <div className="min-h-screen relative flex items-center justify-center px-4 overflow-hidden bg-[#030303]">
@@ -101,7 +100,6 @@ function LoginContent() {
       >
         {/* Glassmorphic Container */}
         <div className="bg-[#0a0a0a]/60 backdrop-blur-2xl border border-white/5 rounded-3xl p-8 shadow-2xl relative">
-          
           {/* Header */}
           <div className="text-center mb-8">
             <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
@@ -164,7 +162,10 @@ function LoginContent() {
                     <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
                       Пароль
                     </label>
-                    <Link href="/support" className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+                    <Link
+                      href="/support"
+                      className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors"
+                    >
                       Забыли пароль?
                     </Link>
                   </div>
@@ -187,9 +188,7 @@ function LoginContent() {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                   Код двухфакторной аутентификации
                 </label>
-                <div className="text-sm text-cyan-400 mb-3">
-                  {methodMessage}
-                </div>
+                <div className="text-sm text-cyan-400 mb-3">{methodMessage}</div>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
                   <input
@@ -211,8 +210,10 @@ function LoginContent() {
             >
               {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
+              ) : requires2fa ? (
+                'Подтвердить'
               ) : (
-                requires2fa ? 'Подтвердить' : 'Войти в аккаунт'
+                'Войти в аккаунт'
               )}
             </button>
           </form>
@@ -220,24 +221,29 @@ function LoginContent() {
           {/* Footer Link */}
           <div className="text-center mt-6 text-sm text-zinc-500">
             Нет аккаунта?{' '}
-            <Link href="/register" className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium">
+            <Link
+              href="/register"
+              className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium"
+            >
               Создать аккаунт
             </Link>
           </div>
         </div>
       </motion.div>
     </div>
-  );
+  )
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#030303] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#030303] flex items-center justify-center">
+          <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
+        </div>
+      }
+    >
       <LoginContent />
     </Suspense>
-  );
+  )
 }

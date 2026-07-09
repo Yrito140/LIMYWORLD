@@ -1,19 +1,44 @@
-'use client';
+'use client'
 
-import { motion } from 'framer-motion';
-import PageTransition from '@/components/ui/PageTransition';
-import GlassCard from '@/components/ui/GlassCard';
-import { team } from '@/lib/mock-data';
-import { Shield, Zap, Globe, Users, Sword, Star, Heart } from 'lucide-react';
+import { motion } from 'framer-motion'
+import PageTransition from '@/components/ui/PageTransition'
+import GlassCard from '@/components/ui/GlassCard'
+import { team } from '@/lib/mock-data'
+import { Shield, Zap, Globe, Users, Sword, Star, Heart } from 'lucide-react'
 
 const features = [
-  { icon: Sword, title: 'Выживание', desc: 'Классическое выживание с уникальными механиками', color: '#06B6D4' },
-  { icon: Shield, title: 'Защита', desc: 'Привата территорий и безопасность игроков', color: '#3B82F6' },
-  { icon: Zap, title: 'Производительность', desc: 'Оптимизированные серверы для плавного геймплея', color: '#8B5CF6' },
+  {
+    icon: Sword,
+    title: 'Выживание',
+    desc: 'Классическое выживание с уникальными механиками',
+    color: '#06B6D4',
+  },
+  {
+    icon: Shield,
+    title: 'Защита',
+    desc: 'Привата территорий и безопасность игроков',
+    color: '#3B82F6',
+  },
+  {
+    icon: Zap,
+    title: 'Производительность',
+    desc: 'Оптимизированные серверы для плавного геймплея',
+    color: '#8B5CF6',
+  },
   { icon: Globe, title: 'Мир', desc: 'Огромный мир с уникальными локациями', color: '#22C55E' },
-  { icon: Users, title: 'Кланы', desc: 'Система кланов с территориями и войнами', color: '#F59E0B' },
-  { icon: Heart, title: 'Поддержка', desc: 'Круглосуточная помощь от администрации', color: '#EC4899' },
-];
+  {
+    icon: Users,
+    title: 'Кланы',
+    desc: 'Система кланов с территориями и войнами',
+    color: '#F59E0B',
+  },
+  {
+    icon: Heart,
+    title: 'Поддержка',
+    desc: 'Круглосуточная помощь от администрации',
+    color: '#EC4899',
+  },
+]
 
 export default function AboutPage() {
   return (
@@ -23,8 +48,9 @@ export default function AboutPage() {
           <div className="text-center mb-16">
             <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4">О сервере</h1>
             <p className="text-zinc-500 max-w-2xl mx-auto leading-relaxed">
-              LIMYWORLD — это Minecraft сервер, созданный игроками для игроков. 
-              Мы предлагаем уникальный игровой опыт с кастомными механиками, активным сообществом и постоянными обновлениями.
+              LIMYWORLD — это Minecraft сервер, созданный игроками для игроков. Мы предлагаем
+              уникальный игровой опыт с кастомными механиками, активным сообществом и постоянными
+              обновлениями.
             </p>
           </div>
 
@@ -32,9 +58,10 @@ export default function AboutPage() {
           <GlassCard className="p-8 mb-12">
             <h2 className="text-2xl font-bold text-white mb-4">Наша история</h2>
             <p className="text-zinc-400 leading-relaxed">
-              LIMYWORLD был основан в 2022 году группой энтузиастов, которые мечтали создать идеальный Minecraft сервер.
-              За два года мы выросли от маленького сервера на 20 слотов до полноценного проекта с тысячами активных игроков.
-              Наша команда постоянно работает над улучшением сервера, добавляя новый контент и прислушиваясь к сообществу.
+              LIMYWORLD был основан в 2022 году группой энтузиастов, которые мечтали создать
+              идеальный Minecraft сервер. За два года мы выросли от маленького сервера на 20 слотов
+              до полноценного проекта с тысячами активных игроков. Наша команда постоянно работает
+              над улучшением сервера, добавляя новый контент и прислушиваясь к сообществу.
             </p>
           </GlassCard>
 
@@ -80,5 +107,5 @@ export default function AboutPage() {
         </div>
       </div>
     </PageTransition>
-  );
+  )
 }

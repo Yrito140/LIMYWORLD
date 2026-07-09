@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react'
 
 export interface WebsocketStatsData {
-  online: number;
-  maxOnline: number;
-  totalPlayers: number;
-  uptime: string;
-  players: string[];
-  topWealth: { nickname: string; balance: number; rank: string }[];
-  topStates: { name: string; population: number; wealth: number }[];
-  latestRegistrations: { nickname: string; regDate: string }[];
+  online: number
+  maxOnline: number
+  totalPlayers: number
+  uptime: string
+  players: string[]
+  topWealth: { nickname: string; balance: number; rank: string }[]
+  topStates: { name: string; population: number; wealth: number }[]
+  latestRegistrations: { nickname: string; regDate: string }[]
 }
 
 export function useWebsocketStats() {
@@ -21,52 +21,52 @@ export function useWebsocketStats() {
     topWealth: [],
     topStates: [],
     latestRegistrations: [],
-  });
+  })
 
   useEffect(() => {
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://${window.location.hostname}:3001`;
-    let socket: WebSocket | null = null;
-    let reconnectTimer: NodeJS.Timeout | null = null;
+    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://${window.location.hostname}:3001`
+    let socket: WebSocket | null = null
+    let reconnectTimer: NodeJS.Timeout | null = null
 
     function connect() {
-      socket = new WebSocket(wsUrl);
+      socket = new WebSocket(wsUrl)
 
       socket.onmessage = (event) => {
         try {
-          const message = JSON.parse(event.data);
+          const message = JSON.parse(event.data)
           if (message.type === 'initial_stats' || message.type === 'stats_update') {
             setStats((prev) => ({
               ...prev,
               ...message.data,
-            }));
+            }))
           }
         } catch (err) {
-          console.error('[WS] Failed to parse message:', err);
+          console.error('[WS] Failed to parse message:', err)
         }
-      };
+      }
 
       socket.onclose = () => {
-        reconnectTimer = setTimeout(connect, 5000);
-      };
+        reconnectTimer = setTimeout(connect, 5000)
+      }
 
       socket.onerror = (err) => {
-        console.error('[WS] Connection error:', err);
-        socket?.close();
-      };
+        console.error('[WS] Connection error:', err)
+        socket?.close()
+      }
     }
 
-    connect();
+    connect()
 
     return () => {
       if (socket) {
-        socket.onclose = null;
-        socket.close();
+        socket.onclose = null
+        socket.close()
       }
       if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
+        clearTimeout(reconnectTimer)
       }
-    };
-  }, []);
+    }
+  }, [])
 
-  return stats;
+  return stats
 }

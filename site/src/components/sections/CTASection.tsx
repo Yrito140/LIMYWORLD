@@ -1,8 +1,8 @@
-'use client';
+'use client'
 
-import { motion } from 'framer-motion';
-import Link from 'next/link';
-import AnimatedButton from '@/components/ui/AnimatedButton';
+import { motion } from 'framer-motion'
+import Link from 'next/link'
+import AnimatedButton from '@/components/ui/AnimatedButton'
 
 export default function CTASection() {
   return (
@@ -35,5 +35,5 @@ export default function CTASection() {
         </div>
       </motion.div>
     </section>
-  );
+  )
 }

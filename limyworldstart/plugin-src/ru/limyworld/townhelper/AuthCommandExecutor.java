@@ -13,6 +13,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -143,6 +144,13 @@ public class AuthCommandExecutor implements CommandExecutor {
 
         String password = args[0];
 
+        int maxAttempts = plugin.getConfig().getInt("auth.max-login-attempts", 5);
+        long lockoutSeconds = plugin.getConfig().getLong("auth.lockout-seconds", 300);
+        if (plugin.getLoginAttempts(uuid) >= maxAttempts) {
+            player.kickPlayer("§cСлишком много попыток входа. Попробуйте через " + lockoutSeconds + " секунд.");
+            return true;
+        }
+
         DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
         if (stats == null) {
             player.sendMessage("§cВы не зарегистрированы! Используйте /register");
@@ -171,6 +179,7 @@ public class AuthCommandExecutor implements CommandExecutor {
         }
 
         if (!matches) {
+            plugin.incrementLoginAttempts(uuid);
             player.sendMessage("§cНеверный пароль!");
             return true;
         }
@@ -204,6 +213,7 @@ public class AuthCommandExecutor implements CommandExecutor {
             return true;
         }
 
+        plugin.clearLoginAttempts(uuid);
         unauthenticated.remove(uuid);
         player.sendMessage("§aВы успешно вошли в игру!");
 
@@ -229,17 +239,33 @@ public class AuthCommandExecutor implements CommandExecutor {
 
         // FIX: actually apply the rank from DB to the LuckPerms user.
         // Previously saveUser() was called on an unmodified user, doing nothing.
+        // Stage 4 fix: preserve protected groups (donor/staff/temporary). Never wipe them,
+        // and only remove the current primary group's inheritance when it is not protected.
         LuckPerms luckPerms = plugin.getLuckPerms();
         if (luckPerms != null && stats.rank != null && !stats.rank.isEmpty()) {
             User user = luckPerms.getUserManager().getUser(player.getUniqueId());
             if (user != null) {
                 String currentPrimary = user.getPrimaryGroup();
                 if (currentPrimary == null || !currentPrimary.equalsIgnoreCase(stats.rank)) {
-                    Group targetGroup = luckPerms.getGroupManager().getGroup(stats.rank);
-                    if (targetGroup != null) {
-                        user.data().clear(NodeType.INHERITANCE::matches);
-                        user.data().add(InheritanceNode.builder(targetGroup).build());
-                        luckPerms.getUserManager().saveUser(user);
+                    Set<String> protectedGroups = plugin.getProtectedGroups();
+                    String rankLower = stats.rank.toLowerCase(Locale.ROOT);
+                    // Never override protected ranks from the database.
+                    if (protectedGroups.contains(rankLower)) {
+                        plugin.getLogger().info("Skipping rank sync for " + player.getName() +
+                            " because DB rank '" + stats.rank + "' is protected.");
+                    } else {
+                        Group targetGroup = luckPerms.getGroupManager().getGroup(stats.rank);
+                        if (targetGroup != null) {
+                            // Remove only the old primary inheritance if it is not protected.
+                            if (currentPrimary != null && !protectedGroups.contains(currentPrimary.toLowerCase(Locale.ROOT))) {
+                                Group currentGroup = luckPerms.getGroupManager().getGroup(currentPrimary);
+                                if (currentGroup != null) {
+                                    user.data().remove(InheritanceNode.builder(currentGroup).build());
+                                }
+                            }
+                            user.data().add(InheritanceNode.builder(targetGroup).build());
+                            luckPerms.getUserManager().saveUser(user);
+                        }
                     }
                 }
             }

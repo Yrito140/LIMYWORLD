@@ -1,78 +1,75 @@
-'use client';
+'use client'
 
-import { useMemo, useState } from 'react';
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Gamepad2, User, Mail, Lock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+import { motion } from 'framer-motion'
+import { Gamepad2, User, Mail, Lock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 
-const NICKNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NICKNAME_RE = /^[A-Za-z0-9_]{3,16}$/
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function RegisterPage() {
-  const [nickname, setNickname] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [nickname, setNickname] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   const validation = useMemo(() => {
-    const nicknameValid = NICKNAME_RE.test(nickname);
-    const emailValid = EMAIL_RE.test(email);
-    const passwordValid =
-      password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
-    const passwordsMatch =
-      password === confirmPassword && confirmPassword.length > 0;
+    const nicknameValid = NICKNAME_RE.test(nickname)
+    const emailValid = EMAIL_RE.test(email)
+    const passwordValid = password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password)
+    const passwordsMatch = password === confirmPassword && confirmPassword.length > 0
     return {
       nicknameValid,
       emailValid,
       passwordValid,
       passwordsMatch,
       isValid: nicknameValid && emailValid && passwordValid && passwordsMatch,
-    };
-  }, [nickname, email, password, confirmPassword]);
+    }
+  }, [nickname, email, password, confirmPassword])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+    e.preventDefault()
+    setError('')
+    setSuccess('')
 
     if (!validation.isValid) {
-      setError('Проверьте корректность полей формы.');
-      return;
+      setError('Проверьте корректность полей формы.')
+      return
     }
 
-    setLoading(true);
+    setLoading(true)
 
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nickname, email, password, confirmPassword }),
-      });
+      })
 
-      const data = await res.json();
+      const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || 'Произошла ошибка при регистрации.');
-        setLoading(false);
-        return;
+        setError(data.error || 'Произошла ошибка при регистрации.')
+        setLoading(false)
+        return
       }
 
-      setSuccess(data.message || 'Регистрация прошла успешно! Проверьте вашу почту.');
-      setNickname('');
-      setEmail('');
-      setPassword('');
-      setConfirmPassword('');
-      setLoading(false);
-
+      setSuccess(data.message || 'Регистрация прошла успешно! Проверьте вашу почту.')
+      setNickname('')
+      setEmail('')
+      setPassword('')
+      setConfirmPassword('')
+      setLoading(false)
     } catch (err) {
-      setError('Не удалось подключиться к серверу.');
-      setLoading(false);
+      setError('Не удалось подключиться к серверу.')
+      setLoading(false)
     }
-  };
+  }
 
   return (
     <div className="min-h-screen relative flex items-center justify-center px-4 overflow-hidden bg-[#030303]">
@@ -87,7 +84,6 @@ export default function RegisterPage() {
         className="w-full max-w-md z-10 my-8"
       >
         <div className="bg-[#0a0a0a]/60 backdrop-blur-2xl border border-white/5 rounded-3xl p-8 shadow-2xl relative">
-
           {/* Header */}
           <div className="text-center mb-8">
             <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
@@ -142,7 +138,9 @@ export default function RegisterPage() {
                 />
               </div>
               {nickname.length > 0 && !validation.nicknameValid && (
-                <p className="text-[10px] text-red-400 mt-1">3-16 символов, только латиница, цифры и _</p>
+                <p className="text-[10px] text-red-400 mt-1">
+                  3-16 символов, только латиница, цифры и _
+                </p>
               )}
             </div>
 
@@ -183,7 +181,9 @@ export default function RegisterPage() {
                   className="w-full bg-[#111]/40 border border-white/5 focus:border-cyan-500/50 rounded-xl py-3 pl-12 pr-4 text-white placeholder-zinc-600 outline-none transition-all duration-300 focus:shadow-[0_0_20px_rgba(34,211,238,0.15)]"
                 />
               </div>
-              <p className="text-[10px] text-zinc-500 mt-1">Минимум 8 символов, 1 буква и 1 цифра</p>
+              <p className="text-[10px] text-zinc-500 mt-1">
+                Минимум 8 символов, 1 буква и 1 цифра
+              </p>
             </div>
 
             <div>
@@ -212,23 +212,22 @@ export default function RegisterPage() {
               disabled={loading || !validation.isValid}
               className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-semibold py-3 rounded-xl transition-all duration-300 shadow-lg shadow-cyan-500/10 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
             >
-              {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                'Зарегистрироваться'
-              )}
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Зарегистрироваться'}
             </button>
           </form>
 
           {/* Footer Link */}
           <div className="text-center mt-6 text-sm text-zinc-500">
             Уже есть аккаунт?{' '}
-            <Link href="/login" className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium">
+            <Link
+              href="/login"
+              className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium"
+            >
               Войти
             </Link>
           </div>
         </div>
       </motion.div>
     </div>
-  );
+  )
 }

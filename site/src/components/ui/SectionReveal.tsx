@@ -1,9 +1,15 @@
-'use client';
+'use client'
 
-import { ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { ReactNode } from 'react'
+import { motion } from 'framer-motion'
 
-export default function SectionReveal({ children, className = '' }: { children: ReactNode; className?: string }) {
+export default function SectionReveal({
+  children,
+  className = '',
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 40 }}
@@ -14,5 +20,5 @@ export default function SectionReveal({ children, className = '' }: { children: 
     >
       {children}
     </motion.section>
-  );
+  )
 }

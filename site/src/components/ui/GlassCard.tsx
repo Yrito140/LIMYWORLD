@@ -1,17 +1,21 @@
-'use client';
+'use client'
 
-import { useRef, ReactNode } from 'react';
-import { useMouseGlow } from '@/hooks/use-mouse-glow';
+import { useRef, ReactNode } from 'react'
+import { useMouseGlow } from '@/hooks/use-mouse-glow'
 
 interface GlassCardProps {
-  children: ReactNode;
-  className?: string;
-  glowColor?: string;
+  children: ReactNode
+  className?: string
+  glowColor?: string
 }
 
-export default function GlassCard({ children, className = '', glowColor = 'rgba(6,182,212,0.15)' }: GlassCardProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { position, isHovering } = useMouseGlow(ref);
+export default function GlassCard({
+  children,
+  className = '',
+  glowColor = 'rgba(6,182,212,0.15)',
+}: GlassCardProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { position, isHovering } = useMouseGlow(ref)
 
   return (
     <div
@@ -25,5 +29,5 @@ export default function GlassCard({ children, className = '', glowColor = 'rgba(
     >
       {children}
     </div>
-  );
+  )
 }

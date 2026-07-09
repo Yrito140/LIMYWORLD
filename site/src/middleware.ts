@@ -1,8 +1,8 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 
 export function middleware(request: NextRequest) {
-  const nonce = crypto.randomUUID().replace(/-/g, '');
+  const nonce = crypto.randomUUID().replace(/-/g, '')
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'nonce-${nonce}';
@@ -14,20 +14,22 @@ export function middleware(request: NextRequest) {
     object-src 'none';
     base-uri 'self';
     form-action 'self';
-  `.replace(/\s{2,}/g, ' ').trim();
+  `
+    .replace(/\s{2,}/g, ' ')
+    .trim()
 
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-nonce', nonce);
-  requestHeaders.set('Content-Security-Policy', cspHeader);
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-nonce', nonce)
+  requestHeaders.set('Content-Security-Policy', cspHeader)
 
   const response = NextResponse.next({
     request: {
       headers: requestHeaders,
     },
-  });
+  })
 
-  response.headers.set('Content-Security-Policy', cspHeader);
-  return response;
+  response.headers.set('Content-Security-Policy', cspHeader)
+  return response
 }
 
 export const config = {
@@ -40,4 +42,4 @@ export const config = {
       ],
     },
   ],
-};
+}

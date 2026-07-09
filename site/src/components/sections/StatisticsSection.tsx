@@ -1,45 +1,81 @@
-'use client';
+'use client'
 
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import SectionReveal from '@/components/ui/SectionReveal';
-import { serverStats } from '@/lib/mock-data';
-import { Users, TrendingUp, Server, Clock } from 'lucide-react';
-import { useWebsocketStats } from '@/hooks/useWebsocketStats';
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import SectionReveal from '@/components/ui/SectionReveal'
+import { serverStats } from '@/lib/mock-data'
+import { Users, TrendingUp, Server, Clock } from 'lucide-react'
+import { useWebsocketStats } from '@/hooks/useWebsocketStats'
 
 function AnimatedCounter({ target, suffix = '' }: { target: number | string; suffix?: string }) {
-  const [count, setCount] = useState(0);
-  const numTarget = typeof target === 'string' ? parseFloat(target) : target;
+  const [count, setCount] = useState(0)
+  const numTarget = typeof target === 'string' ? parseFloat(target) : target
 
   useEffect(() => {
-    const duration = 2000;
-    const steps = 60;
-    const increment = numTarget / steps;
-    let current = 0;
+    const duration = 2000
+    const steps = 60
+    const increment = numTarget / steps
+    let current = 0
     const timer = setInterval(() => {
-      current += increment;
+      current += increment
       if (current >= numTarget) {
-        setCount(numTarget);
-        clearInterval(timer);
+        setCount(numTarget)
+        clearInterval(timer)
       } else {
-        setCount(Math.floor(current));
+        setCount(Math.floor(current))
       }
-    }, duration / steps);
-    return () => clearInterval(timer);
-  }, [numTarget]);
+    }, duration / steps)
+    return () => clearInterval(timer)
+  }, [numTarget])
 
-  return <span>{typeof target === 'string' ? count.toFixed(1) : count.toLocaleString()}{suffix}</span>;
+  return (
+    <span>
+      {typeof target === 'string' ? count.toFixed(1) : count.toLocaleString()}
+      {suffix}
+    </span>
+  )
 }
 
 export default function StatisticsSection() {
-  const wsStats = useWebsocketStats();
+  const wsStats = useWebsocketStats()
 
   const stats = [
-    { icon: Users, label: 'Онлайн сейчас', value: wsStats.online !== undefined && wsStats.online !== null ? wsStats.online : serverStats.online, color: '#22C55E' },
-    { icon: TrendingUp, label: 'Рекорд онлайна', value: wsStats.maxOnline !== undefined && wsStats.maxOnline !== null ? wsStats.maxOnline : serverStats.maxOnline, color: '#3B82F6' },
-    { icon: Server, label: 'Всего игроков', value: wsStats.totalPlayers !== undefined && wsStats.totalPlayers !== null ? wsStats.totalPlayers : serverStats.totalPlayers, color: '#8B5CF6' },
-    { icon: Clock, label: 'Uptime', value: wsStats.uptime || serverStats.uptime, suffix: '', color: '#06B6D4', isString: true },
-  ];
+    {
+      icon: Users,
+      label: 'Онлайн сейчас',
+      value:
+        wsStats.online !== undefined && wsStats.online !== null
+          ? wsStats.online
+          : serverStats.online,
+      color: '#22C55E',
+    },
+    {
+      icon: TrendingUp,
+      label: 'Рекорд онлайна',
+      value:
+        wsStats.maxOnline !== undefined && wsStats.maxOnline !== null
+          ? wsStats.maxOnline
+          : serverStats.maxOnline,
+      color: '#3B82F6',
+    },
+    {
+      icon: Server,
+      label: 'Всего игроков',
+      value:
+        wsStats.totalPlayers !== undefined && wsStats.totalPlayers !== null
+          ? wsStats.totalPlayers
+          : serverStats.totalPlayers,
+      color: '#8B5CF6',
+    },
+    {
+      icon: Clock,
+      label: 'Uptime',
+      value: wsStats.uptime || serverStats.uptime,
+      suffix: '',
+      color: '#06B6D4',
+      isString: true,
+    },
+  ]
 
   return (
     <SectionReveal className="py-24 px-4">
@@ -68,5 +104,5 @@ export default function StatisticsSection() {
         </div>
       </div>
     </SectionReveal>
-  );
+  )
 }
