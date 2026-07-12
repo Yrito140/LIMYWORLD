@@ -94,7 +94,7 @@
             <artifactId>LimboAuth</artifactId>
             <version>0.7.0</version>
             <scope>system</scope>
-            <systemPath>${project.basedir}/../proxy/plugins/LimboAuth.jar</systemPath>
+            <systemPath>${project.basedir}/../proxy/plugins/limboauth.jar</systemPath>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

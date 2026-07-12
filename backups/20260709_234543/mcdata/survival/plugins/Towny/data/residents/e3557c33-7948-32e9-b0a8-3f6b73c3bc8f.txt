@@ -1,0 +1,12 @@
+name=TinMine_
+uuid=e3557c33-7948-32e9-b0a8-3f6b73c3bc8f
+lastOnline=1783607873876
+registered=1783294119429
+joinedTownAt=0
+isNPC=false
+title=
+surname=
+friends=
+
+protectionStatus=residentBuild,residentDestroy,residentSwitch,residentItemUse
+metadata=

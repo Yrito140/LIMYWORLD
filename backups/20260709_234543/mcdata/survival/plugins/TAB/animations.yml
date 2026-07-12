@@ -1,0 +1,167 @@
+MyAnimation1:
+  change-interval: 100
+  texts:
+    - '&d-&3--------------'
+    - '&3-&d-&3-------------'
+    - '&3--&d-&3------------'
+    - '&3---&d-&3-----------'
+    - '&3----&d-&3----------'
+    - '&3-----&d-&3---------'
+    - '&3------&d-&3--------'
+    - '&3-------&d-&3-------'
+    - '&3--------&d-&3------'
+    - '&3---------&d-&3-----'
+    - '&3----------&d-&3----'
+    - '&3-----------&d-&3---'
+    - '&3------------&d-&3--'
+    - '&3-------------&d-&3-'
+    - '&3--------------&d-'
+    - '&3-------------&d-&3-'
+    - '&3------------&d-&3--'
+    - '&3-----------&d-&3---'
+    - '&3----------&d-&3----'
+    - '&3---------&d-&3-----'
+    - '&3--------&d-&3------'
+    - '&3-------&d-&3-------'
+    - '&3------&d-&3--------'
+    - '&3-----&d-&3---------'
+    - '&3----&d-&3----------'
+    - '&3---&d-&3-----------'
+    - '&3--&d-&3------------'
+    - '&3-&d-&3-------------'
+    - '&d-&3--------------'
+ServerName:
+  change-interval: 300
+  texts:
+  - '&c&lServerName'
+  - '&c&n&lServerName'
+  - '&b&lServerName'
+  - '&b&l&nServerName'
+  - '&e&lServerName'
+  - '&e&n&lServerName'
+web:
+  change-interval: 200
+  texts:
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&6w&eww.domain.com'
+  - '&ew&6w&ew.domain.com'
+  - '&eww&6w&e.domain.com'
+  - '&ewww&6.&edomain.com'
+  - '&ewww.&6d&eomain.com'
+  - '&ewww.d&6o&emain.com'
+  - '&ewww.do&6m&eain.com'
+  - '&ewww.dom&6a&ein.com'
+  - '&ewww.doma&6i&en.com'
+  - '&ewww.domai&6n&e.com'
+  - '&ewww.domain&6.&ecom'
+  - '&ewww.domain.&6c&eom'
+  - '&ewww.domain.c&6o&em'
+  - '&ewww.domain.co&6m'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+  - '&ewww.domain.com'
+vote:
+  change-interval: 1000
+  texts:
+  - '&avote.domain.com'
+  - '&a&nvote.domain.com'
+  - '&5vote.domain.com'
+  - '&5&nvote.domain.com'
+Welcome:
+  change-interval: 400
+  texts:
+  - '&7&lW_'
+  - '&7&lW_'
+  - '&7&lWe_'
+  - '&7&lWel_'
+  - '&7&lWelc_'
+  - '&7&lWelco_'
+  - '&7&lWelcom_'
+  - '&7&lWelcome_'
+  - '&7&lWelcome_'
+  - '&7&lWelcome_'
+  - '&7&lWelcome_'
+  - '&7&lWelcom_'
+  - '&7&lWelco_'
+  - '&7&lWelc_'
+  - '&7&lWel_'
+  - '&7&lWe_'
+  - '&7&lW_'
+  - '&7&lW_'
+time:
+  change-interval: 3000
+  texts:
+    - '&7Time &b%time%'
+    - '&7Date &b%date%'
+barcolors:
+  change-interval: 1000
+  texts:
+    - RED
+    - BLUE
+    - GREEN
+    - YELLOW
+    - PURPLE
+    - PINK
+
+# ════════════════════════════════════════════════════════
+#  NEON-анимации для нового дизайна TAB (header/footer,
+#  скорборд, боссбар). Используют MiniMessage hex-цвета —
+#  требуют components.minimessage-support: true в config.yml.
+# ════════════════════════════════════════════════════════
+
+# Бегущая неоновая точка для верхней/нижней рамки тэблиста
+neon-scan:
+  change-interval: 90
+  texts:
+    - '<#00e5ff>◆</#00e5ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><#39ff88>◆</#39ff88><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ffd23f>◆</#ffd23f><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff9f1c>◆</#ff9f1c><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff2fb0>◆</#ff2fb0><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#b026ff>◆</#b026ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#00e5ff>◆</#00e5ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#39ff88>◆</#39ff88><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ffd23f>◆</#ffd23f><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff9f1c>◆</#ff9f1c><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff2fb0>◆</#ff2fb0><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#b026ff>◆</#b026ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#00e5ff>◆</#00e5ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#39ff88>◆</#39ff88><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ffd23f>◆</#ffd23f><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff9f1c>◆</#ff9f1c><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff2fb0>◆</#ff2fb0><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#b026ff>◆</#b026ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#00e5ff>◆</#00e5ff><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#39ff88>◆</#39ff88><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ffd23f>◆</#ffd23f><dark_gray>▬</dark_gray>'
+    - '<dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><dark_gray>▬</dark_gray><#ff9f1c>◆</#ff9f1c>'
+
+# Маленький пульсирующий индикатор перед временем в футере
+clock-pulse:
+  change-interval: 500
+  texts:
+    - '<#00e5ff>●</#00e5ff>'
+    - '<#39c6cc>●</#39c6cc>'
+    - '<#4d7a99>●</#4d7a99>'
+    - '<#39c6cc>●</#39c6cc>'
+
+# Заголовок скорборда — плавно "дышащий" градиент циан → фиолет → розовый
+brand-glow:
+  change-interval: 300
+  texts:
+    - '<gradient:#00e5ff:#7b2ff7>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#1ac9ee:#9b3ff2>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#33aef7:#bb4fed>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#4d8dfa:#db5fe8>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#7b2ff7:#ff2fb0>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#4d8dfa:#db5fe8>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#33aef7:#bb4fed>◆ LIMYWORLD ◆</gradient>'
+    - '<gradient:#1ac9ee:#9b3ff2>◆ LIMYWORLD ◆</gradient>'

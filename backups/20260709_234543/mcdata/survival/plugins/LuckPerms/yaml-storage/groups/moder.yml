@@ -1,0 +1,14 @@
+name: moder
+permissions:
+- group.helper:
+    value: true
+- prefix.70.&f[&4Админ&f] &4:
+    value: true
+- weight.70:
+    value: true
+- essentials.ban:
+    value: true
+- essentials.unban:
+    value: true
+- worldguard.region.*:
+    value: true

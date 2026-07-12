@@ -1,0 +1,15 @@
+name=12131
+uuid=a073f2e4-3c38-3487-b961-59f4be48ad94
+lastOnline=1783640931944
+registered=1783305831729
+joinedTownAt=1783641112754
+isNPC=false
+title=
+surname=
+town=348f4c43-65a2-4904-88c1-f8fc1a2cfbb3
+town-ranks=
+nation-ranks=
+friends=
+
+protectionStatus=residentBuild,residentDestroy,residentSwitch,residentItemUse
+metadata=

@@ -1,0 +1,10 @@
+name: owner
+permissions:
+- name: group.admin
+  value: true
+- name: prefix.100.&4[Гл. Админ] &f
+  value: true
+- name: weight.100
+  value: true
+- name: '*'
+  value: true

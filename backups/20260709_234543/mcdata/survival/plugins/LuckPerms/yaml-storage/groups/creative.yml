@@ -1,0 +1,12 @@
+name: creative
+permissions:
+- group.premium:
+    value: true
+- prefix.40.&f[&dCreative&f] &d:
+    value: true
+- weight.40:
+    value: true
+- essentials.feed:
+    value: true
+- essentials.ext:
+    value: true

@@ -1,0 +1,12 @@
+name: gladmin
+permissions:
+- group.moder:
+    value: true
+- prefix.80.&f[&6Гл. Админ&f] &6:
+    value: true
+- weight.80:
+    value: true
+- limyworld.glow:
+    value: true
+- limyworld.admin:
+    value: true

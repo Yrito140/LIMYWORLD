@@ -1,0 +1,186 @@
+placeholder-refresh-intervals:
+  default-refresh-interval: 500
+
+# ════════════════════════════════════════════════════════
+#  LIMYWORLD — NEON UI
+#  Дизайн использует MiniMessage-градиенты (minimessage-support: true),
+#  поэтому корректно отображается только на Java-клиентах.
+#  Bedrock-игроки увидят текст без градиентов (это ограничение протокола,
+#  не ошибка конфига) — при желании спрячь эти строки условием
+#  '%player_client%=java', если у тебя есть Geyser.
+# ════════════════════════════════════════════════════════
+
+header-footer:
+  enabled: true
+  designs:
+    default:
+      header:
+      - ''
+      - '%animation:neon-scan%'
+      - '<gradient:#00e5ff:#b026ff>✦ LIMYWORLD ✦</gradient>'
+      - '%animation:neon-scan%'
+      - ''
+      footer:
+      - ''
+      - '<gray>%animation:clock-pulse% <white>%time%  <dark_gray>│  <gray>⚡ <gradient:#39ff88:#00e5ff>%ping%</gradient><gray> мс  <dark_gray>│  <gray>₴ <gradient:#ffd23f:#ff9f1c>%vault_eco_balance_formatted%</gradient>'
+      - '<gradient:#b026ff:#00e5ff>play.limyworld.ru</gradient>'
+      - ''
+
+tablist-name-formatting:
+  enabled: true
+  disable-condition: '%world%=disabledworld'
+
+scoreboard-teams:
+  enabled: true
+  enable-collision: true
+  invisible-nametags: false
+  case-sensitive-sorting: true
+  can-see-friendly-invisibles: false
+  disable-condition: '%world%=disabledworld'
+  sorting-types:
+  - GROUPS:owner,admin,moder,default
+  - PLACEHOLDER_A_TO_Z:%player%
+
+scoreboard:
+  enabled: true
+  toggle-command: /sb
+  remember-toggle-choice: false
+  hidden-by-default: false
+  delay-on-join-milliseconds: 0
+  scoreboards:
+    default:
+      display-condition: 'true'
+      # ════════════════════════════════════════════════════════
+      # NEON-дизайн: каждый разделитель — свой отрезок общего
+      # градиента, поэтому сверху вниз панель "перетекает" по цвету
+      # (циан → фиолетовый → розовый → жёлтый → зелёный).
+      # townyadvanced_* / vault_eco_balance_formatted — как и раньше.
+      # ════════════════════════════════════════════════════════
+      title: '%animation:brand-glow%'
+
+      lines:
+      - '<gradient:#00e5ff:#7b2ff7>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</gradient>'
+      - '<gradient:#00e5ff:#7b2ff7>▎</gradient> <gray>Игрок <white>%player%'
+      - '<gradient:#7b2ff7:#ff2fb0>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</gradient>'
+      - '<gradient:#7b2ff7:#ff2fb0>▎</gradient> <gray>Город <white>%townyadvanced_town_name%'
+      - '<gradient:#7b2ff7:#ff2fb0>▎</gradient> <gray>Нация <white>%townyadvanced_nation_name%'
+      - '<gradient:#ff2fb0:#ffd23f>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</gradient>'
+      - '<gradient:#ffd23f:#ff9f1c>▎</gradient> <gray>Баланс <white>%vault_eco_balance_formatted%<gold>₴'
+      - '<gradient:#39ff88:#00e5ff>▎</gradient> <gray>Пинг <white>%ping%<gray>мс'
+      - '<gradient:#ffd23f:#39ff88>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</gradient>'
+      - '<gradient:#00e5ff:#7b2ff7>play.limyworld.ru</gradient>'
+
+placeholders:
+  date-format: dd.MM.yyyy
+  time-format: HH:mm:ss
+  time-offset: 0
+  locale: en-US
+  register-tab-expansion: true
+
+placeholder-output-replacements:
+  '%essentials_vanished%':
+    'yes': '&7 | Исчез'
+    'no': ''
+  '%townyadvanced_town_name%':
+    '~': Вне юрисдикции
+  '%townyadvanced_nation_name%':
+    '~': Без союза
+  '%essentials_afk%':
+    'yes': ' &7[AFK]'
+    'no': ''
+
+components:
+  minimessage-support: true
+  disable-shadow-for-heads: true
+
+permission-refresh-interval: 1000
+debug: false
+config-version: 6
+
+proxy-support:
+  enabled: true
+  type: PLUGIN
+  channel-name-suffix: custom
+  plugin:
+    name: RedisBungee
+  redis:
+    url: redis://:password@localhost:6379/0
+  rabbitmq:
+    exchange: plugin
+    url: amqp://guest:guest@localhost:5672/%2F
+
+per-world-playerlist:
+  enabled: false
+  allow-bypass-permission: false
+
+prevent-spectator-effect:
+  enabled: false
+
+use-online-uuid-in-tablist: true
+compensate-for-packetevents-bug: false
+assign-groups-by-permissions: false
+
+primary-group-finding-list:
+- Owner
+- Admin
+- Helper
+- default
+
+belowname-objective:
+  fancy-value-default: NPC
+  fancy-value: '&c%health%'
+  enabled: false
+
+global-playerlist:
+  update-latency: false
+  enabled: false
+
+playerlist-objective:
+  title: '<gradient:#00e5ff:#b026ff>PING</gradient>'
+  value: '%ping%'
+  fancy-value: '<gradient:#39ff88:#00e5ff>%ping%</gradient><gray>мс'
+  disable-condition: '%world%=disabledworld'
+  render-type: INTEGER
+  enabled: true
+
+# ════════════════════════════════════════════════════════
+# Боссбар выключен по умолчанию — конфиг ниже готов к работе,
+# просто поставь enabled: true, когда захочешь его включить.
+# "status" — постоянная неоновая полоса-статус (можно скрыть /bar toggle).
+# "event"  — заготовка под анонсы событий, запускается командой
+#            /tab bossbar announce event <секунды>
+# ════════════════════════════════════════════════════════
+bossbar:
+  enabled: false
+  toggle-command: /bar
+  remember-toggle-choice: false
+  hidden-by-default: false
+  bars:
+    status:
+      style: "NOTCHED_10"
+      color: "%animation:barcolors%"
+      progress: "100"
+      text: '<gradient:#00e5ff:#b026ff>✦ LIMYWORLD</gradient> <gray>│ Онлайн: <white>%online%<gray>/<white>%maxplayers% <gray>│ Пинг: <green>%ping%<gray>мс'
+      display-condition: 'true'
+    event:
+      style: "PROGRESS"
+      color: "PURPLE"
+      progress: "100"
+      text: '<gradient:#ff2fb0:#7b2ff7>★ Специальное событие ★</gradient>'
+      announcement-bar: true
+
+layout:
+  enabled: false
+
+mysql:
+  enabled: false
+
+ping-spoof:
+  enabled: false
+  
+conditions:
+  town_suffix:
+    conditions:
+      - '%townyadvanced_town_name%!=~'
+    true: ' &8[&f%townyadvanced_town_name%&8]'
+    false: ''

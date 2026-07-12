@@ -49,7 +49,7 @@ public class PlayerListener implements Listener {
                 return;
             }
 
-            DatabaseManager.PlayerStats stats = plugin.getDbManager().loadPlayerData(player);
+            DatabaseManager.PlayerStats stats = plugin.loadPlayerData(player);
             if (stats == null) {
                 plugin.getDbManager().insertPlayerIfAbsent(player);
             }

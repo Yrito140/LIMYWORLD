@@ -1,4 +1,11 @@
 @echo off
+:: Check for admin privileges and auto-elevate
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo [INFO] Requesting Administrator privileges...
+    powershell -NoProfile -Command "Start-Process '%~f0' -Verb RunAs"
+    exit /b
+)
 chcp 65001 > nul
 title LIMYWORLD Unified Launcher
 
@@ -12,6 +19,14 @@ echo.
 set "BASEDIR=%~dp0"
 set "BASEDIR=%BASEDIR:~0,-1%"
 set "PATH=%BASEDIR%\node\node-v20.12.2-win-x64;%PATH%"
+
+:: Clean temporary logs on start
+del /q "%BASEDIR%\site\web.log" >nul 2>&1
+del /q "%BASEDIR%\site\ws.log" >nul 2>&1
+del /q "%BASEDIR%\limyworld_bot\bot.log" >nul 2>&1
+del /q "%BASEDIR%\limyworldstart\proxy\proxy.log" >nul 2>&1
+del /q "%BASEDIR%\limyworldstart\lobby\lobby.log" >nul 2>&1
+del /q "%BASEDIR%\limyworldstart\survival\survival.log" >nul 2>&1
 
 :: 0. Locate Java Runtime (Prefer local Java 21 JDK, then fallback to PrismLauncher/JAVA_HOME/system java)
 set "JAVA=%BASEDIR%\java\jdk-21.0.11+10\bin\java.exe"
@@ -98,8 +113,8 @@ if not exist "%BASEDIR%\limyworldstart\proxy\forwarding.secret" (
 :: Sync forwarding.secret into backend Paper configs so velocity proxying works.
 :: Also force proxies.velocity to: enabled: true, online-mode: false, secret: <forwarding.secret>.
 if exist "%BASEDIR%\limyworldstart\proxy\forwarding.secret" (
-    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\survival\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\n)(    enabled: .*\n)(    online-mode: .*\n)(    secret: .*)'; $r = ""`$1    enabled: true`n    online-mode: false`n    secret: $secret""; $re.Replace($content, $r) | Set-Content -NoNewline $path"
-    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\lobby\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\n)(    enabled: .*\n)(    online-mode: .*\n)(    secret: .*)'; $r = ""`$1    enabled: true`n    online-mode: false`n    secret: $secret""; $re.Replace($content, $r) | Set-Content -NoNewline $path"
+    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\survival\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\r?\n)(    enabled: .*\r?\n)(    online-mode: .*\r?\n)(    secret: .*)'; $r = '$1    enabled: true' + [Environment]::NewLine + '    online-mode: false' + [Environment]::NewLine + '    secret: ' + $secret; $re.Replace($content, $r) | Set-Content -NoNewline $path"
+    powershell -NoProfile -Command "$secret = (Get-Content '%BASEDIR%\limyworldstart\proxy\forwarding.secret' -Raw).Trim(); $path = '%BASEDIR%\limyworldstart\lobby\config\paper-global.yml'; $content = Get-Content $path -Raw; $re = [regex]'(?m)(^  velocity:\s*\r?\n)(    enabled: .*\r?\n)(    online-mode: .*\r?\n)(    secret: .*)'; $r = '$1    enabled: true' + [Environment]::NewLine + '    online-mode: false' + [Environment]::NewLine + '    secret: ' + $secret; $re.Replace($content, $r) | Set-Content -NoNewline $path"
 )
 start "LIMYWORLD Proxy" /d "%BASEDIR%\limyworldstart\proxy" cmd /k "%JAVA%" -Xms512M -Xmx512M -jar velocity.jar
 ping -n 4 127.0.0.1 > nul

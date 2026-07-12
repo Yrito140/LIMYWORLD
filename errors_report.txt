@@ -1,0 +1,123 @@
+============================================================
+ОТЧЁТ ОБ ОШИБКАХ — LIMYWORLD (обновлено)
+============================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+СЕРВЕР: SURVIVAL (Purpur 1.20.1)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ИСПРАВЛЕНО] Parties /p command registration
+  Причина: команда parties:p $1- в commands.yml не работала
+           в Parties 3.x (неверный неймспейс).
+  Решение: заменено на party chat $1- в commands.yml.
+
+[ИСПРАВЛЕНО] TAB 6.x — неизвестные ключи в tablist-name-formatting
+  Причина: ключи custom-tag-name, tagprefix, tagsuffix были убраны
+           в TAB 6.x и теперь задаются в groups.yml.
+  Решение: удалены нерабочие ключи из config.yml. Форматирование
+           имён уже настроено через groups.yml (tabprefix, customtabname и др).
+
+[ИСПРАВЛЕНО] nightcore — locale 'ru' not found
+  Причина: в папке lang/ не было файла messages_ru.yml.
+  Решение: создан messages_ru.yml (копия messages_en.yml).
+
+[WARN — не критично] VotingPlugin — PlayerCustomClickEvent
+  Причина: VotingPlugin 7.1 пытается зарегистрировать обработчик
+           события PlayerCustomClickEvent, которого нет в Purpur 1.20.1.
+           Это внутренняя библиотека unidialog.
+  Влияние: нет — плагин загружается и работает полностью.
+  Решение: нет (требуется обновление VotingPlugin от разработчика).
+
+[WARN — не критично] NinjaCombat — NPE при загрузке цветов меню
+  Причина: внутренняя ошибка инициализации плагина v0.2
+           (MenuManager обращается к ConfigManager до его инициализации).
+  Влияние: нет — функционал боевых тегов работает нормально.
+  Решение: нет (ошибка в коде плагина, нужно обновление).
+
+[WARN — не критично] PlaceholderAPI — townychat expansion
+  Причина: PlaceholderAPI ищет expansion townychat, но он не установлен.
+  Влияние: нет — Towny регистрирует свои плейсхолдеры напрямую.
+
+[WARN — не критично] SkinsRestorer — proxy mode without DB
+  Причина: SkinsRestorer в proxy режиме рекомендует MySQL/PostgreSQL.
+  Влияние: нет — файловое хранилище работает нормально.
+
+[WARN — не критично] CombatLogX — несовместимые расширения
+  Причина: установлены расширения для плагинов которых нет на сервере
+           (CrackShot, GriefDefender, HuskHomes и др.).
+  Влияние: нет — CombatLogX загружает только совместимые расширения.
+
+[WARN — не критично] BreweryX — доступно обновление v3.7.0
+[WARN — не критично] FancyNpcs — доступно обновление v2.11.0
+[WARN — не критично] BlueSlimeCore — доступно обновление v2.9.8.504
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+СЕРВЕР: LOBBY (Purpur 1.20.1)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[WARN — не критично] ItemJoin + SkinsRestorer — NullPointerException
+  Причина: ItemJoin 6.1.7 использует устаревший рефлексивный метод
+           для определения proxy-режима SkinsRestorer. В SkinsRestorer 15.x
+           API было изменено — метод возвращает null вместо исключения.
+  Влияние: нет — плагин загружает предметы штатно ("1/1 Custom item(s) loaded!").
+  Решение: нет (требуется обновление ItemJoin от разработчика).
+
+[ERROR — не критично] Essentials — unsupported server version
+  Причина: EssentialsX 2.22.0 выдаёт предупреждение о несовместимости,
+           но все провайдеры подобраны корректно и плагин работает.
+  Влияние: нет — Essentials работает полностью.
+
+[WARN — не критично] Essentials — Vault не установлен на Lobby
+  Причина: Vault отсутствует на Lobby сервере (не нужен).
+  Влияние: только эстетика — префиксы из LuckPerms через Essentials
+           не работают в чате (но на Lobby чат обычно не используется).
+  Решение при необходимости: установить Vault.jar на Lobby.
+
+[WARN — не критично] FancyNpcs — доступно обновление v2.11.0
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+СЕРВЕР: PROXY (Velocity 3.3.0)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ERROR — не критично] LimboAPI — не удалось проверить обновления
+  Причина: SocketTimeoutException при подключении к серверу обновлений.
+           Это происходит из-за ограничений сети или блокировки.
+  Влияние: нет — LimboAPI работает полностью (Loaded! выводится ниже).
+
+[WARN — не критично] Geyser — конфигурационный файл слишком новый
+  Причина: Geyser был обновлён, но конфиг остался от предыдущей версии.
+  Влияние: минимально — Geyser запускается и работает нормально.
+
+[WARN — не критично] Geyser — Missing locale: system
+  Причина: Geyser не может загрузить системную локаль.
+  Влияние: нет — используется локаль по умолчанию.
+
+[INFO] MiniMOTD — доступно обновление v2.2.4 (текущая: v2.0.13)
+[INFO] Geyser — доступно обновление для поддержки Bedrock 26.32
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ИСПРАВЛЕНИЯ В КОДЕ (LimyTownHelper плагин)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[CRITICAL] LimyTownHelper.java — отсутствует registerEvents(this, this)
+  Класс реализует Listener, но события не регистрируются.
+  Команды /shop, /profile и др. не перехватываются.
+  РЕШЕНИЕ: добавить Bukkit.getPluginManager().registerEvents(this, this)
+           в метод onEnable().
+
+[HIGH] LimyTownHelper.java — отсутствует registerEvents для ConfirmationMenu
+  ConfirmationMenu реализует Listener (onInventoryClose) для очистки
+  кэша, но не зарегистрирован — возможны утечки памяти.
+  РЕШЕНИЕ: добавить Bukkit.getPluginManager().registerEvents(confirmationMenu, this)
+           в метод onEnable().
+
+[HIGH] DatabaseManager.java:207 — loadPlayerData игнорирует game_balance
+  При save-game-balance-to-users-balance=false баланс не загружается.
+  РЕШЕНИЕ: параметризовать имя колонки в SQL-запросе.
+
+[HIGH] db.ts:227,312 — миграция 06_game_balance не вызывается
+  Колонка game_balance не создаётся при чистой установке сайта.
+  РЕШЕНИЕ: добавить 06_game_balance.sql в массивы миграций.
+
+[MEDIUM] pom.xml:97 — регистр в пути LimboAuth.jar (нужно limboauth.jar)
+  Ломает сборку на Linux / GitHub Actions.

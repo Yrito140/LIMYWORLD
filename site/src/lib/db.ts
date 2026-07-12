@@ -230,6 +230,7 @@ async function initDb() {
         '03_telegram_2fa_sqlite.sql',
         '04_daily_rewards_sqlite.sql',
         '05_add_pending_email_sqlite.sql',
+        '06_game_balance_sqlite.sql',
       ]
       for (let i = startVersion - 1; i < migrations.length; i++) {
         const migrationFile = migrations[i]
@@ -315,6 +316,7 @@ async function initDb() {
         '03_telegram_2fa.sql',
         '04_daily_rewards.sql',
         '05_add_pending_email.sql',
+        '06_game_balance.sql',
       ]
       for (let i = 0; i < migrations.length; i++) {
         const migrationFile = migrations[i]

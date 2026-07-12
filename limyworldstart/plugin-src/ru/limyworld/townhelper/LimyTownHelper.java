@@ -345,8 +345,10 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         }
 
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
+        Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         Bukkit.getPluginManager().registerEvents(chatInput, this);
+        Bukkit.getPluginManager().registerEvents(confirmationMenu, this);
 
         // Apply clean chat gamerules to all worlds
         for (org.bukkit.World world : Bukkit.getWorlds()) {
@@ -428,6 +430,12 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
 
     // --- Player session helpers used by listeners and onDisable ---
 
+    public DatabaseManager.PlayerStats loadPlayerData(Player player) {
+        boolean writeBalance = getConfig().getBoolean("economy.save-game-balance-to-users-balance", false);
+        String gameBalanceColumn = writeBalance ? null : getConfig().getString("economy.game-balance-column", null);
+        return dbManager.loadPlayerData(player, gameBalanceColumn);
+    }
+
     public boolean isAuthenticated(UUID uuid) {
         return !unauthenticated.contains(uuid);
     }
@@ -476,7 +484,7 @@ public class LimyTownHelper extends JavaPlugin implements Listener {
         long joinTime = joinTimes.getOrDefault(uuid, System.currentTimeMillis());
         long playtimeDiffSeconds = (System.currentTimeMillis() - joinTime) / 1000;
 
-        DatabaseManager.PlayerStats currentDbData = dbManager.loadPlayerData(player);
+        DatabaseManager.PlayerStats currentDbData = loadPlayerData(player);
         long newPlaytime = playtimeDiffSeconds;
         int newKills = playerKills.getOrDefault(uuid, 0);
         int newDeaths = playerDeaths.getOrDefault(uuid, 0);

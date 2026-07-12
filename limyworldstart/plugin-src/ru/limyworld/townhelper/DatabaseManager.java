@@ -188,7 +188,7 @@ public class DatabaseManager {
     /**
      * Load player statistics from database.
      */
-    public PlayerStats loadPlayerData(Player player) {
+    public PlayerStats loadPlayerData(Player player, String gameBalanceColumn) {
         String nickname = player.getName();
         String cacheKey = getCacheKey(nickname);
         if (redisPublisher != null) {
@@ -204,16 +204,19 @@ public class DatabaseManager {
             }
         }
 
-        String query = "SELECT balance, rank, state, playtime, kills, deaths, login_ip, login_date, telegram_id, two_factor_enabled FROM users WHERE LOWER(nickname) = LOWER(?)";
+        String balCol = (gameBalanceColumn != null && !gameBalanceColumn.isEmpty())
+                ? sanitizeColumn(gameBalanceColumn)
+                : "balance";
+        String query = "SELECT " + balCol + ", rank, state, playtime, kills, deaths, login_ip, login_date, telegram_id, two_factor_enabled FROM users WHERE LOWER(nickname) = LOWER(?)";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(query)) {
             ps.setString(1, nickname);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    Long tgId = rs.getObject("telegram_id") != null ? rs.getLong("telegram_id") : null;
+                    Long tgId = rs.getObject("telegram_id") != null ? rs.getObject("telegram_id") instanceof Number ? ((Number) rs.getObject("telegram_id")).longValue() : null : null;
                     boolean tfe = rs.getBoolean("two_factor_enabled");
                     PlayerStats stats = new PlayerStats(
-                            rs.getDouble("balance"),
+                            rs.getDouble(balCol),
                             rs.getString("rank"),
                             rs.getString("state"),
                             rs.getLong("playtime"),

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>ru.limyworld</groupId>
+    <artifactId>LimyTownHelper</artifactId>
+    <version>1.0</version>
+    <packaging>jar</packaging>
+
+    <name>LimyTownHelper</name>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+        <repository>
+            <id>luckperms</id>
+            <url>https://repo.luckperms.net/maven/</url>
+        </repository>
+        <repository>
+            <id>jitpack</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.20.1-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+        <!--
+            Towny is not published on Maven Central or any other public repository we trust.
+            We keep the artifact as a system-scope dependency whose path is resolved relative
+            to ${project.basedir} so the build remains portable across machines.
+        -->
+        <dependency>
+            <groupId>com.palmergames.bukkit.towny</groupId>
+            <artifactId>towny</artifactId>
+            <version>0.103.0.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/../survival/plugins/Towny-0.103.0.0.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>net.luckperms</groupId>
+            <artifactId>api</artifactId>
+            <version>5.4</version>
+            <scope>provided</scope>
+        </dependency>
+        <!--
+            Vault is a softdepend in plugin.yml; the API jar must still be on the
+            compile classpath so the imports resolve. The public Maven repo is
+            unreachable from build hosts, so we resolve the local plugin jar via
+            system scope with a path relative to ${project.basedir}.
+        -->
+        <dependency>
+            <groupId>net.milkbowl.vault</groupId>
+            <artifactId>vault</artifactId>
+            <version>1.7.3</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/../survival/plugins/Vault.jar</systemPath>
+        </dependency>
+        <!--
+            LimboAuth is a runtime proxy dependency. It ships an internal BCrypt
+            verifier we still need at compile time for backwards-compatible
+            password hash checks. System scope keeps the path relative to
+            ${project.basedir}, mirroring the Towny dependency above.
+        -->
+        <dependency>
+            <groupId>net.elytrium.limboauth</groupId>
+            <artifactId>LimboAuth</artifactId>
+            <version>0.7.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/../proxy/plugins/LimboAuth.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>5.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>redis.clients</groupId>
+            <artifactId>jedis</artifactId>
+            <version>5.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.password4j</groupId>
+            <artifactId>password4j</artifactId>
+            <version>1.8.2</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <sourceDirectory>${project.basedir}</sourceDirectory>
+        <resources>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <includes>
+                    <include>plugin.yml</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <includes>
+                    <include>config.yml</include>
+                    <include>lang/**</include>
+                </includes>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.1</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <relocations>
+                                <relocation>
+                                    <pattern>org.postgresql</pattern>
+                                    <shadedPattern>ru.limyworld.townhelper.shaded.postgresql</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.zaxxer.hikari</pattern>
+                                    <shadedPattern>ru.limyworld.townhelper.shaded.hikari</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>redis.clients.jedis</pattern>
+                                    <shadedPattern>ru.limyworld.townhelper.shaded.jedis</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.password4j</pattern>
+                                    <shadedPattern>ru.limyworld.townhelper.shaded.password4j</shadedPattern>
+                                </relocation>
+                            </relocations>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -92,7 +92,7 @@ public class AuthCommandExecutor implements CommandExecutor {
         String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
         dbManager.recordLogin(player.getName(), playerIp, now);
 
-        DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
+        DatabaseManager.PlayerStats stats = plugin.loadPlayerData(player);
         if (stats != null) {
             applyLoadedStats(player, stats);
         }
@@ -117,7 +117,7 @@ public class AuthCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        DatabaseManager.PlayerStats existing = dbManager.loadPlayerData(player);
+        DatabaseManager.PlayerStats existing = plugin.loadPlayerData(player);
         if (existing != null) {
             player.sendMessage("§cВаш никнейм уже зарегистрирован! Пожалуйста, войдите.");
             return true;
@@ -151,7 +151,7 @@ public class AuthCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
+        DatabaseManager.PlayerStats stats = plugin.loadPlayerData(player);
         if (stats == null) {
             player.sendMessage("§cВы не зарегистрированы! Используйте /register");
             return true;
@@ -288,7 +288,7 @@ public class AuthCommandExecutor implements CommandExecutor {
         String playerIp = player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "0.0.0.0";
         dbManager.recordLogin(player.getName(), playerIp, now);
 
-        DatabaseManager.PlayerStats stats = dbManager.loadPlayerData(player);
+        DatabaseManager.PlayerStats stats = plugin.loadPlayerData(player);
         if (stats != null) {
             applyLoadedStats(player, stats);
         }

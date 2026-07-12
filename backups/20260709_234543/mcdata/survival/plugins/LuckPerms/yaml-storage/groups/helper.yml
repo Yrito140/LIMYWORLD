@@ -1,0 +1,24 @@
+name: helper
+permissions:
+- group.default:
+    value: true
+- prefix.60.&7[&9Хелпер&7] &f:
+    value: true
+- weight.60:
+    value: true
+- essentials.mute:
+    value: true
+- essentials.tempmute:
+    value: true
+- essentials.kick:
+    value: true
+- essentials.warn:
+    value: true
+- essentials.tp:
+    value: true
+- essentials.teleport:
+    value: true
+- coreprotect.co:
+    value: true
+- coreprotect.lookup:
+    value: true

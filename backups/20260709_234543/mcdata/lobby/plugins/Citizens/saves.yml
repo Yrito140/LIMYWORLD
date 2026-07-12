@@ -1,0 +1,54 @@
+# Citizens NPC Storage
+# NPC «Выбор сервера» — /npc select 0 && /npc tphere
+
+last-created-npc-id: 1
+npc:
+  '0':
+    name: '&6&lВыбор сервера'
+    uuid: 00000000-0000-4000-8000-000000000001
+    traits:
+      age:
+        age: 0
+        locked: true
+      commandtrait:
+        commands:
+          '0':
+            command: serverselector
+            hand: RIGHT
+            player: true
+      lookclose:
+        range: 8.0
+        enabled: true
+      spawned: true
+      type: PLAYER
+      location:
+        bodyYaw: 0.0
+        world: world
+        x: 0.5
+        y: 64.0
+        z: 0.5
+        yaw: 180.0
+        pitch: 0.0
+  '1':
+    name: '&e&lПравила RP'
+    uuid: 00000000-0000-4000-8000-000000000002
+    traits:
+      commandtrait:
+        commands:
+          '0':
+            command: rules
+            hand: RIGHT
+            player: true
+      lookclose:
+        range: 8.0
+        enabled: true
+      spawned: true
+      type: LIBRARIAN
+      location:
+        bodyYaw: 0.0
+        world: world
+        x: 2.5
+        y: 64.0
+        z: 0.5
+        yaw: 225.0
+        pitch: 0.0

@@ -1,0 +1,15 @@
+name=NPC1
+uuid=1878c616-0979-2028-9410-64e8a30f0aec
+lastOnline=0
+registered=1783637896521
+joinedTownAt=1783637896521
+isNPC=true
+title=
+surname=
+town=b641e603-370d-43c0-8fc4-97adb07660ae
+town-ranks=
+nation-ranks=
+friends=
+
+protectionStatus=residentBuild,residentDestroy,residentSwitch,residentItemUse
+metadata=
